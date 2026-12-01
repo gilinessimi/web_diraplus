@@ -1,0 +1,25 @@
+{
+  "name": "diraplus-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DiraPlus API - Express + MongoDB layered backend (Course 61776)",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/seed/runSeed.js",
+    "check": "node scripts/checkSyntax.js",
+    "verify:phase1": "node scripts/verifyPhase1.js",
+    "verify:phase2": "node scripts/verifyPhase2.js",
+    "verify": "npm run check && npm run verify:phase1 && npm run verify:phase2"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "mongodb": "^6.12.0"
+  }
+}

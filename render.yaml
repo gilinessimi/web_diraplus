@@ -1,0 +1,30 @@
+# Render Blueprint for the DiraPlus API (https://render.com/docs/blueprint-spec)
+# Dashboard -> New -> Blueprint -> select this repository.
+services:
+  - type: web
+    name: diraplus-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false            # paste your MongoDB Atlas connection string in the dashboard
+      - key: MONGODB_DB_NAME
+        value: diraplus
+      - key: TOKEN_SECRET
+        generateValue: true    # Render generates a strong random secret
+      - key: TOKEN_TTL_HOURS
+        value: "12"
+      - key: CLIENT_ORIGIN
+        sync: false            # e.g. https://diraplus.vercel.app
+      - key: SEED_ON_EMPTY
+        value: "true"
+      - key: ALLOW_MEMORY_FALLBACK
+        value: "false"         # in production, fail loudly instead of silently using memory
+      - key: SCHEMA_VALIDATION_ACTION
+        value: error
