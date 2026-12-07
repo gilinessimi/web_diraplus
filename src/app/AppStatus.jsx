@@ -43,7 +43,7 @@ export function AppStatus() {
       <div className="border-b border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2 text-xs text-sky-900 sm:px-6 dark:text-sky-200">
           <Icon name="database" className="h-4 w-4 shrink-0" />
-          <span className="flex-1">מצב הדגמה: הנתונים נשמרים בזיכרון השרת ויאופסו בהפעלה מחדש. לחיבור קבוע הגדירו MONGODB_URI.</span>
+          <span className="flex-1">מצב הדגמה: השינויים נשמרים זמנית ויאופסו כשהשרת יופעל מחדש.</span>
           <button type="button" onClick={() => setMemoryNoticeDismissed(true)} aria-label="סגירת הודעה" className="opacity-70 hover:opacity-100">
             <Icon name="x" className="h-4 w-4" />
           </button>

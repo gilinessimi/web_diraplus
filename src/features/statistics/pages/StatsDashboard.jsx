@@ -1,9 +1,8 @@
-import { useState } from 'react';
-import { Badge, Button, Card, PageHeader, StatCard } from '../../../shared/components/ui/index.js';
-import { apiActions, useApiStore } from '../../../app/store/useApiStore.js';
+import { Badge, Button, Card, EmptyState, PageHeader, StatCard } from '../../../shared/components/ui/index.js';
 import { formatCurrency, formatDateTime, formatNumber } from '../../../utils/format.js';
 import { LISTING_STATUS_STYLES } from '../../../utils/domainStyles.js';
 import { MonthlyCharts } from '../components/MonthlyCharts.jsx';
+import { useStatsDashboard } from '../hooks/useStatsDashboard.js';
 
 const KPI_ICONS = {
   members: ['users', 'brand'],
@@ -14,31 +13,19 @@ const KPI_ICONS = {
   monthlyExpenses: ['wallet', 'amber'],
 };
 
-const selectSource = (s) => ({ stats: s.stats, lastLoadedAt: s.lastLoadedAt, apartment: s.apartment });
-
 /**
  * Apartment dashboard for the apartment's members: 6 KPIs, rates, Recharts
  * monthly/distribution charts and a per-listing table.
  * @returns {JSX.Element}
  */
 export default function StatsDashboard() {
-  const { stats, lastLoadedAt, apartment } = useApiStore(selectSource);
-  const [refreshing, setRefreshing] = useState(false);
-  const [refreshedAt, setRefreshedAt] = useState(null);
-
-  const refresh = async () => {
-    setRefreshing(true);
-    await apiActions.refreshStats();
-    setRefreshedAt(new Date().toISOString());
-    setRefreshing(false);
-  };
+  const { stats, apartment, updatedAt, refreshing, refresh } = useStatsDashboard();
 
   if (!stats?.kpis) {
     return (
-      <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-        <p className="mb-3">אין נתונים סטטיסטיים</p>
+      <EmptyState title="אין נתונים סטטיסטיים">
         <Button onClick={refresh}>טעינה</Button>
-      </div>
+      </EmptyState>
     );
   }
 
@@ -46,7 +33,7 @@ export default function StatsDashboard() {
     <div className="space-y-6">
       <PageHeader
         title="סטטיסטיקת הדירה"
-        subtitle={`${apartment?.name ?? ''} · עודכן ${formatDateTime(refreshedAt ?? lastLoadedAt)}`}
+        subtitle={`${apartment?.name ?? ''} · עודכן ${formatDateTime(updatedAt)}`}
         actions={
           <Button variant="secondary" icon="refresh" loading={refreshing} onClick={refresh}>
             רענון
@@ -72,7 +59,7 @@ export default function StatsDashboard() {
 
       <Card className="overflow-x-auto">
         <h3 className="border-b border-slate-200 px-5 py-3 font-bold text-slate-900 dark:border-slate-800 dark:text-white">המודעות של הדירה</h3>
-        {!stats.listings.length && <p className="px-5 py-4 text-sm text-slate-500">עוד לא פורסמו חדרים מהדירה.</p>}
+        {!stats.listings.length && <p className="px-5 py-4 text-sm text-slate-500 dark:text-slate-400">עוד לא פורסמו חדרים מהדירה.</p>}
         <table className="w-full text-sm">
           <thead className="text-xs text-slate-500 dark:text-slate-400">
             <tr>

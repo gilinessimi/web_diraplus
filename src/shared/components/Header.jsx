@@ -6,9 +6,9 @@ import { useSession } from '../../app/hooks/useSession.js';
 import { useApiStore } from '../../app/store/useApiStore.js';
 import { navItemsFor } from '../../app/routes.js';
 import { ROLE_LABELS } from '../../utils/format.js';
+import { ROLE_TONES } from '../../utils/domainStyles.js';
 import { cn } from '../../utils/cn.js';
 
-const ROLE_TONES = { lead: 'amber', roommate: 'brand' };
 const selectApartmentName = (s) => s.apartment?.name ?? null;
 
 /**
@@ -52,6 +52,31 @@ export function UserBadge({ user, role, apartmentName, compact = false }) {
 }
 
 /**
+ * One navigation tab (desktop bar or mobile menu).
+ * @param {{ item: { key: string, label: string, icon?: string }, active: boolean, mobile?: boolean, onClick: () => void }} props
+ * @returns {JSX.Element}
+ */
+function NavButton({ item, active, mobile = false, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      className={cn(
+        'flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+        mobile && 'w-full py-3',
+        active
+          ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200'
+          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white',
+      )}
+    >
+      <Icon name={item.icon} className="h-4 w-4" />
+      {item.label}
+    </button>
+  );
+}
+
+/**
  * Application header: logo, role-based navigation tabs, theme toggle and user badge.
  * Collapses into a hamburger menu below the `lg` breakpoint.
  * @returns {JSX.Element}
@@ -65,25 +90,6 @@ export function Header() {
 
   useEffect(() => setMenuOpen(false), [screen]);
 
-  const navButton = (item, mobile = false) => (
-    <button
-      key={item.key}
-      type="button"
-      onClick={() => navigate(item.key)}
-      aria-current={screen === item.key ? 'page' : undefined}
-      className={cn(
-        'flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
-        mobile && 'w-full py-3',
-        screen === item.key
-          ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/40 dark:text-brand-200'
-          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white',
-      )}
-    >
-      <Icon name={item.icon} className="h-4 w-4" />
-      {item.label}
-    </button>
-  );
-
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/85 backdrop-blur dark:border-slate-800 dark:bg-slate-950/85">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:px-6">
@@ -95,7 +101,9 @@ export function Header() {
         </button>
 
         <nav className="ms-4 hidden flex-1 items-center gap-1 lg:flex" aria-label="ניווט ראשי">
-          {items.map((item) => navButton(item))}
+          {items.map((item) => (
+            <NavButton key={item.key} item={item} active={screen === item.key} onClick={() => navigate(item.key)} />
+          ))}
         </nav>
 
         <div className="ms-auto flex items-center gap-2">
@@ -137,7 +145,9 @@ export function Header() {
             </div>
           )}
           <nav className="flex flex-col gap-1" aria-label="ניווט ראשי (נייד)">
-            {items.map((item) => navButton(item, true))}
+            {items.map((item) => (
+              <NavButton key={item.key} item={item} active={screen === item.key} mobile onClick={() => navigate(item.key)} />
+            ))}
           </nav>
           <div className="mt-3 border-t border-slate-100 pt-3 dark:border-slate-800">
             {isAuthenticated ? (

@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { Button, Icon, PageHeader, SelectField, TextField } from '../../../shared/components/ui/index.js';
+import { Button, EmptyState, Icon, PageHeader, SelectField, TextField } from '../../../shared/components/ui/index.js';
 import { useApiStore } from '../../../app/store/useApiStore.js';
 import { openModal } from '../../../app/store/overlayStore.js';
 import { useSession } from '../../../app/hooks/useSession.js';
@@ -92,11 +92,13 @@ export default function ListingsBoardPage({ param }) {
           ))}
         </div>
       ) : (
-        <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-          <p className="font-semibold text-slate-700 dark:text-slate-200">לא נמצאו חדרים מתאימים</p>
-          <p className="mt-1">נסו להרחיב את טווח המחירים או להסיר חלק מהמסננים.</p>
-          <div className="mt-4">{activeCount > 0 && <Button variant="secondary" onClick={reset}>ניקוי כל המסננים</Button>}</div>
-        </div>
+        <EmptyState title="לא נמצאו חדרים מתאימים" text="נסו להרחיב את טווח המחירים או להסיר חלק מהמסננים.">
+          {activeCount > 0 && (
+            <Button variant="secondary" onClick={reset}>
+              ניקוי כל המסננים
+            </Button>
+          )}
+        </EmptyState>
       )}
     </div>
   );

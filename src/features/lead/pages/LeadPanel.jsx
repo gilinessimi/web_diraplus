@@ -25,8 +25,13 @@ export default function LeadPanel() {
   const { managedListings, applications, apartment, members } = useApiStore(selectSource);
   const [tab, setTab] = useState('listings');
 
+  // Numbers for the tabs and the summary cards.
   const reviewable = applications.filter((a) => a.canReview);
   const pendingCount = reviewable.filter((a) => a.status !== 'approved').length;
+  const approvedCount = reviewable.filter((a) => a.status === 'approved').length;
+  const openListingsCount = managedListings.filter((l) => l.status === 'open').length;
+  const totalViews = managedListings.reduce((sum, l) => sum + l.viewCount, 0);
+
   const tabs = [
     { key: 'listings', label: 'מודעות', count: managedListings.length },
     { key: 'applicants', label: 'מועמדים', count: pendingCount },
@@ -47,10 +52,10 @@ export default function LeadPanel() {
       />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="מודעות פתוחות" value={managedListings.filter((l) => l.status === 'open').length} icon="home" />
+        <StatCard label="מודעות פתוחות" value={openListingsCount} icon="home" />
         <StatCard label="מועמדים ממתינים" value={pendingCount} icon="users" tone="amber" />
-        <StatCard label="צפיות במודעות" value={managedListings.reduce((sum, l) => sum + l.viewCount, 0)} icon="eye" tone="sky" />
-        <StatCard label="אושרו" value={reviewable.filter((a) => a.status === 'approved').length} icon="check" tone="green" />
+        <StatCard label="צפיות במודעות" value={totalViews} icon="eye" tone="sky" />
+        <StatCard label="אושרו" value={approvedCount} icon="check" tone="green" />
       </div>
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} label="ניהול" />

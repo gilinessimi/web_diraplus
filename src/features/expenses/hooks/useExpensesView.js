@@ -6,6 +6,9 @@ import { useApiStore } from '../../../app/store/useApiStore.js';
 import { useDebouncedValue } from '../../../app/hooks/useDebouncedValue.js';
 import { formatMonthKey, toMonthKey } from '../../../utils/dates.js';
 
+/** Wait this long after the last key press before filtering. */
+const SEARCH_DEBOUNCE_MS = 200;
+
 const selectSource = (s) => ({
   expenses: s.expenses,
   debtBalances: s.debtBalances,
@@ -23,12 +26,14 @@ export function useExpensesView() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [month, setMonth] = useState('');
-  const debouncedSearch = useDebouncedValue(search, 200);
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
 
-  const months = useMemo(
-    () => [...new Set(expenses.map((e) => toMonthKey(e.date)))].sort().reverse().map((value) => ({ value, label: formatMonthKey(value) })),
-    [expenses],
-  );
+  // The month filter options: every month that has expenses, newest first.
+  const months = useMemo(() => {
+    const monthKeys = new Set(expenses.map((e) => toMonthKey(e.date)));
+    const newestFirst = [...monthKeys].sort().reverse();
+    return newestFirst.map((monthKey) => ({ value: monthKey, label: formatMonthKey(monthKey) }));
+  }, [expenses]);
 
   const filtered = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();

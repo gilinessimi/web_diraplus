@@ -1,23 +1,7 @@
-import { useState } from 'react';
 import { Button, Card } from '../../../shared/components/ui/index.js';
-import { apiActions } from '../../../app/store/useApiStore.js';
-import { confirmDialog } from '../../../app/store/overlayStore.js';
-import { toast } from '../../../app/store/toastStore.js';
+import { usePending } from '../../../app/hooks/usePending.js';
 import { formatCurrency } from '../../../utils/format.js';
-
-/**
- * Copies text to the clipboard with a toast.
- * @param {string} text
- * @param {string} message
- */
-async function copy(text, message) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success(message);
-  } catch {
-    toast.error('ההעתקה נכשלה');
-  }
-}
+import { buildInviteLink, confirmDeleteApartment, copyToClipboard } from '../utils/leadActions.js';
 
 /**
  * Lead: the apartment's details, the invite code / join link for new roommates,
@@ -26,22 +10,15 @@ async function copy(text, message) {
  * @returns {JSX.Element|null}
  */
 export function ApartmentInfoCard({ apartment }) {
-  const [deleting, setDeleting] = useState(false);
+  const deleting = usePending(`deleteApartment:${apartment?.id}`);
   if (!apartment) return null;
-  const link = `${window.location.origin}/#/register/${apartment.inviteCode}`;
 
-  const remove = async () => {
-    const ok = await confirmDialog({
-      title: 'מחיקת הדירה',
-      message: `למחוק את "${apartment.name}"? יימחקו כל המודעות, ההוצאות והאירועים של הדירה, וכל השותפים ינותקו ממנה. אי אפשר לבטל את הפעולה.`,
-      confirmLabel: 'מחיקה לצמיתות',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    setDeleting(true);
-    await apiActions.deleteApartment(apartment.id);
-    setDeleting(false);
-  };
+  const facts = [
+    ['שכ״ד כולל', formatCurrency(apartment.totalRent)],
+    ['שותפים', `${apartment.memberCount}/${apartment.maxRoommates}`],
+    ['מקומות פנויים', apartment.vacancies],
+    ['חלק לשותף', formatCurrency(apartment.totalRent / Math.max(apartment.memberCount, 1))],
+  ];
 
   return (
     <div className="space-y-4">
@@ -51,12 +28,7 @@ export function ApartmentInfoCard({ apartment }) {
           {apartment.address}, {apartment.city}
         </p>
         <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            ['שכ״ד כולל', formatCurrency(apartment.totalRent)],
-            ['שותפים', `${apartment.memberCount}/${apartment.maxRoommates}`],
-            ['מקומות פנויים', apartment.vacancies],
-            ['חלק לשותף', formatCurrency(apartment.totalRent / Math.max(apartment.memberCount, 1))],
-          ].map(([label, value]) => (
+          {facts.map(([label, value]) => (
             <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
               <dt className="text-xs text-slate-500 dark:text-slate-400">{label}</dt>
               <dd className="font-bold text-slate-900 dark:text-white">{value}</dd>
@@ -70,10 +42,10 @@ export function ApartmentInfoCard({ apartment }) {
             <code dir="ltr" className="rounded-lg bg-slate-100 px-3 py-1.5 text-lg font-bold tracking-wider text-slate-900 dark:bg-slate-800 dark:text-white">
               {apartment.inviteCode}
             </code>
-            <Button size="sm" variant="secondary" onClick={() => copy(apartment.inviteCode, 'הקוד הועתק')}>
+            <Button size="sm" variant="secondary" onClick={() => copyToClipboard(apartment.inviteCode, 'הקוד הועתק')}>
               העתקת קוד
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => copy(link, 'קישור ההצטרפות הועתק')}>
+            <Button size="sm" variant="secondary" onClick={() => copyToClipboard(buildInviteLink(apartment.inviteCode), 'קישור ההצטרפות הועתק')}>
               העתקת קישור הרשמה
             </Button>
           </div>
@@ -85,7 +57,7 @@ export function ApartmentInfoCard({ apartment }) {
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           מוחקת את הדירה וכל הנתונים שלה. השותפים יישארו עם חשבון משתמש, בלי דירה.
         </p>
-        <Button className="mt-3" variant="danger" icon="trash" loading={deleting} onClick={remove}>
+        <Button className="mt-3" variant="danger" icon="trash" loading={deleting} onClick={() => confirmDeleteApartment(apartment)}>
           מחיקת הדירה
         </Button>
       </Card>

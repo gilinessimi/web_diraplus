@@ -176,15 +176,15 @@ Check `https://<your-service>.onrender.com/api/health`. It should return `"db":{
 | server | `npm run dev` / `npm start` | Start the API (watch mode / production) |
 | server | `npm run seed` | Wipe and re-seed the configured database |
 | server | `npm run check` | `node --check` on every server file |
-| server | `npm run verify` | Syntax check + **31** data-layer checks + **64** HTTP integration checks (RBAC, apartment sign-up, lead tools, debt algorithm, conflicts, cascade delete, ...) |
+| server | `npm run verify` | Syntax check + **31** data-layer checks + **69** HTTP integration checks (RBAC, apartment sign-up, lead tools, debt algorithm, conflicts, cascade delete, ...) |
 | root | `npm run dev` / `npm run build` / `npm run preview` | Vite (dev also starts the API) |
-| root | `npm run verify` | **26** store/API/auth-flow checks against the real backend + **14** architecture/logic checks + production build |
+| root | `npm run verify` | **26** store/API/auth-flow checks against the real backend + **13** architecture/logic checks + production build |
 
 Pass `--mongo` to `node scripts/verifyPhase1.js` or `node scripts/verifyPhase2.js` to run them against `MONGODB_URI` instead of the in-memory database.
 
 ## 7. Architecture in one minute
 
-- **Backend** - every request follows `HTTP → middleware (cors, json, logger, connectDb, auth, roles) → routes → controllers → services → repositories → MongoDB`.
+- **Backend** - every request follows `HTTP → middleware (helmet, cors, json, logger, connectDb, auth, roles) → routes → controllers → services → repositories → MongoDB`.
   - Controllers only translate HTTP.
   - All business rules live in **services**: debt simplification, time-slot conflict detection, a limit of 5 applicants per room, ownership checks, cascade deletes, statistics.
   - **Repositories** are the only code that touches collections.

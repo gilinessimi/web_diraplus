@@ -1,7 +1,8 @@
 /**
  * @file Central environment configuration for the DiraPlus server.
  * Loads `server/.env` (if present) using Node's built-in loader and exposes
- * a frozen, typed configuration object. No other module reads `process.env` directly.
+ * one frozen configuration object. The other modules read their settings from
+ * this object (only the request logger also checks NODE_ENV=test directly).
  */
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

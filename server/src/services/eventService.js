@@ -16,12 +16,13 @@ import * as userRepository from '../repositories/userRepository.js';
 import * as applicationRepository from '../repositories/applicationRepository.js';
 import { assertValidEntity, pickEntityFields } from '../models/entities.js';
 import { AppError } from '../utils/AppError.js';
-import { assertApartmentMember, canManageApartment, resolveApartmentScope } from './accessService.js';
+import { assertApartmentMember, isLeadOfApartment, resolveApartmentScope } from './accessService.js';
 
 /** Event types that block the shared space. */
 export const SPACE_OCCUPYING_TYPES = Object.freeze(['תורנות ניקיון', 'אירוח', 'ביקור שוכר']);
 export const VIEWING_TYPE = 'ביקור שוכר';
 export const MAX_EVENT_DURATION_HOURS = 12;
+const MS_PER_HOUR = 60 * 60 * 1000;
 
 /**
  * Pure overlap test for half-open intervals.
@@ -70,7 +71,7 @@ async function assertNoConflicts(apartmentId, slot, excludeId) {
 function normalizeTimes(data) {
   data.startsAt = new Date(data.startsAt).toISOString();
   data.endTime = new Date(data.endTime).toISOString();
-  const hours = (Date.parse(data.endTime) - Date.parse(data.startsAt)) / 36e5;
+  const hours = (Date.parse(data.endTime) - Date.parse(data.startsAt)) / MS_PER_HOUR;
   if (hours > MAX_EVENT_DURATION_HOURS) throw AppError.badRequest(`אירוע יכול להימשך עד ${MAX_EVENT_DURATION_HOURS} שעות`);
 }
 
@@ -81,7 +82,7 @@ function normalizeTimes(data) {
  */
 async function assertEventRules(actor, data) {
   if (data.type === VIEWING_TYPE) {
-    if (!canManageApartment(actor, data.apartmentId)) throw AppError.forbidden('רק אחראי/ת הדירה רשאי/ת לתאם ביקורי שוכרים');
+    if (!isLeadOfApartment(actor, data.apartmentId)) throw AppError.forbidden('רק אחראי/ת הדירה רשאי/ת לתאם ביקורי שוכרים');
     if (!data.listingId) throw AppError.badRequest('ביקור שוכר חייב להיות מקושר למודעה');
   }
   if (data.listingId) {
@@ -124,7 +125,7 @@ async function enrichEvents(events, actor, viewingListingIds = new Set()) {
  * @returns {boolean}
  */
 function canEditEvent(actor, event) {
-  if (canManageApartment(actor, event.apartmentId)) return true;
+  if (isLeadOfApartment(actor, event.apartmentId)) return true;
   return event.type !== VIEWING_TYPE && actor.apartmentId === event.apartmentId && event.assignedUserId === actor.id;
 }
 
@@ -143,7 +144,6 @@ export async function listEvents(actor, { apartmentId: requested, from, to } = {
   const appliedListingIds = new Set(applications.map((a) => a.listingId));
   const viewings = [];
   for (const listingId of appliedListingIds) {
-    // eslint-disable-next-line no-await-in-loop
     const linked = await eventRepository.findByListingId(listingId);
     viewings.push(
       ...linked.filter((e) => e.apartmentId !== actor.apartmentId && (!from || e.endTime > from) && (!to || e.startsAt < to)),
@@ -225,15 +225,18 @@ export async function updateEvent(actor, id, input = {}) {
   normalizeTimes(merged);
   await assertEventRules(actor, merged);
   await assertNoConflicts(event.apartmentId, merged, id);
-  const updated = await eventRepository.update(id, {
-    ...changes,
-    ...(changes.startsAt || changes.endTime ? { startsAt: merged.startsAt, endTime: merged.endTime } : {}),
-  });
+  // When a time was changed, save both times in the normalised ISO format.
+  if (changes.startsAt || changes.endTime) {
+    changes.startsAt = merged.startsAt;
+    changes.endTime = merged.endTime;
+  }
+  const updated = await eventRepository.update(id, changes);
   const [enriched] = await enrichEvents([updated], actor);
   return enriched;
 }
 
 /**
+ * Deletes an event (its assignee or the apartment lead).
  * @param {import('./accessService.js').Actor} actor
  * @param {number} id
  * @returns {Promise<{ id: number }>}

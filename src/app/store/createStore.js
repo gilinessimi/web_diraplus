@@ -1,9 +1,10 @@
 /**
- * @file Tiny external-store primitive (a few lines of "zustand").
+ * @file A tiny store: state + a list of listeners.
  *
- * State lives outside React, so non-component code (API actions, session
- * handling) can read and update it, while components subscribe through
- * {@link useStore} which is built on React 18's `useSyncExternalStore`.
+ * The state lives outside React, so plain functions (API actions, login/logout)
+ * can read and change it. When it changes, every listener is called.
+ * Components read it with {@link useStore}; `useSyncExternalStore` is React's
+ * official way to subscribe a component to such a store.
  */
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 

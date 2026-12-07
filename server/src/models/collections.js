@@ -185,7 +185,6 @@ export async function ensureIndexes(db) {
   let applied = 0;
   for (const [name, indexes] of Object.entries(COLLECTION_INDEXES)) {
     for (const { keys, options } of indexes) {
-      // eslint-disable-next-line no-await-in-loop
       await db.collection(name).createIndex(keys, options || {});
       applied += 1;
     }
@@ -206,10 +205,8 @@ export async function ensureSchemas(db, validationAction = 'warn') {
   for (const [name, validator] of Object.entries(COLLECTION_SCHEMAS)) {
     try {
       if (existing.has(name)) {
-        // eslint-disable-next-line no-await-in-loop
         await db.command({ collMod: name, validator, validationLevel: 'moderate', validationAction });
       } else {
-        // eslint-disable-next-line no-await-in-loop
         await db.createCollection(name, { validator, validationLevel: 'moderate', validationAction });
       }
     } catch (error) {

@@ -42,7 +42,6 @@ export async function seedDatabase(db, { reset = false, now = new Date() } = {})
 
   if (reset) {
     for (const name of Object.values(COLLECTIONS)) {
-      // eslint-disable-next-line no-await-in-loop
       await db.collection(name).deleteMany({});
     }
   }
@@ -50,14 +49,12 @@ export async function seedDatabase(db, { reset = false, now = new Date() } = {})
   const summary = {};
   for (const [collectionName, key] of Object.entries(DATA_KEYS)) {
     const docs = data[key].map((doc) => ({ ...doc }));
-    // eslint-disable-next-line no-await-in-loop
     if (docs.length) await db.collection(collectionName).insertMany(docs);
     summary[collectionName] = docs.length;
   }
 
   for (const collectionName of SEQUENCED_COLLECTIONS) {
     const maxId = data[DATA_KEYS[collectionName]].reduce((max, doc) => Math.max(max, doc.id), 0);
-    // eslint-disable-next-line no-await-in-loop
     await db
       .collection(COLLECTIONS.COUNTERS)
       .updateOne({ _id: collectionName }, { $set: { seq: maxId } }, { upsert: true });

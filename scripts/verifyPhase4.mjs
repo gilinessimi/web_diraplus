@@ -37,6 +37,12 @@ try {
     'features/lead/components/ApartmentInfoCard.jsx',
     'features/statistics/pages/StatsDashboard.jsx', 'features/statistics/components/MonthlyCharts.jsx',
     'features/auth/pages/RegisterPage.jsx', 'features/auth/hooks/useRegisterForm.js',
+    // form hooks + "confirm, then act" helpers (logic kept out of the components)
+    'features/expenses/hooks/useExpenseForm.js', 'features/expenses/utils/expenseActions.js',
+    'features/calendar/hooks/useEventForm.js', 'features/calendar/utils/eventActions.js', 'features/calendar/components/AvailabilityNotice.jsx',
+    'features/lead/hooks/useListingForm.js', 'features/lead/utils/leadActions.js', 'features/lead/utils/groupApplications.js',
+    'features/listings/hooks/useListingDetail.js', 'features/listings/utils/listingActions.js',
+    'features/statistics/hooks/useStatsDashboard.js', 'shared/components/ui/EmptyState.jsx',
   ];
   await check(`all ${REQUIRED.length} spec'd feature files exist`, () => {
     assert.deepEqual(REQUIRED.filter((f) => !existsSync(src(f))), []);

@@ -47,14 +47,6 @@ export async function findByListingId(listingId) {
 }
 
 /**
- * @param {number} userId
- * @returns {Promise<object[]>} Events assigned to a user.
- */
-export async function findByAssignedUserId(userId) {
-  return events().find({ assignedUserId: userId }, { projection: NO_MONGO_ID }).sort({ startsAt: 1 }).toArray();
-}
-
-/**
  * Finds events in the same apartment whose time range overlaps `[startsAt, endTime)`.
  * Two ranges overlap iff `existing.startsAt < endTime && existing.endTime > startsAt`.
  * Used by the conflict-detection logic in `eventService`.
@@ -132,19 +124,11 @@ export async function removeByApartmentId(apartmentId) {
 }
 
 /**
- * Unassigns a user from all events (used when a user is deleted).
+ * Unassigns a user from all events (used when a user leaves an apartment or moves to another one).
  * @param {number} userId
  * @returns {Promise<number>}
  */
 export async function unassignUser(userId) {
   const { modifiedCount } = await events().updateMany({ assignedUserId: userId }, { $set: { assignedUserId: null } });
   return modifiedCount;
-}
-
-/**
- * @param {object} [filter={}]
- * @returns {Promise<number>}
- */
-export async function count(filter = {}) {
-  return events().countDocuments(filter);
 }

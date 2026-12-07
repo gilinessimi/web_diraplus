@@ -9,8 +9,8 @@ import { NO_MONGO_ID, nowIso, sanitizeChanges } from './repositoryUtils.js';
 const listings = () => getCollection(COLLECTIONS.LISTINGS);
 
 /**
- * Lists listings with optional equality filters. Rich filtering (price range,
- * amenities, free text) is done client-side with `useMemo`.
+ * Lists listings with optional filters. The other marketplace filters
+ * (free text, price range) are applied in the browser.
  * @param {{ status?: string, city?: string, apartmentId?: number }} [filter]
  * @returns {Promise<object[]>} Newest first.
  */
@@ -83,21 +83,4 @@ export async function update(id, changes) {
 export async function remove(id) {
   const { deletedCount } = await listings().deleteOne({ id });
   return deletedCount > 0;
-}
-
-/**
- * @param {number} apartmentId
- * @returns {Promise<number>} Number of listings deleted.
- */
-export async function removeByApartmentId(apartmentId) {
-  const { deletedCount } = await listings().deleteMany({ apartmentId });
-  return deletedCount;
-}
-
-/**
- * @param {object} [filter={}]
- * @returns {Promise<number>}
- */
-export async function count(filter = {}) {
-  return listings().countDocuments(filter);
 }

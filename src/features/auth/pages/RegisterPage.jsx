@@ -1,14 +1,11 @@
 import { Button, Icon, Tabs, TextField } from '../../../shared/components/ui/index.js';
 import { useNavigation } from '../../../app/hooks/useNavigation.js';
 import { useSession } from '../../../app/hooks/useSession.js';
+import { ApartmentFields } from '../components/ApartmentFields.jsx';
 import { AuthLayout } from '../components/AuthLayout.jsx';
 import { DemoUsersBox } from '../components/DemoUsersBox.jsx';
+import { REGISTER_MODES } from '../data/authContent.js';
 import { useRegisterForm } from '../hooks/useRegisterForm.js';
-
-const MODES = [
-  { key: 'join', label: 'הצטרפות לדירה / חיפוש חדר' },
-  { key: 'apartment', label: 'רישום דירה חדשה' },
-];
 
 /**
  * Registration screen with two modes:
@@ -45,44 +42,9 @@ function RegisterForm({ param }) {
           : 'הצטרפו לדירה שלכם עם קוד ההזמנה מאחראי/ת הדירה, או פשוט חפשו חדר.'
       }
     >
-      <Tabs tabs={MODES} active={mode} onChange={setMode} label="סוג ההרשמה" />
+      <Tabs tabs={REGISTER_MODES} active={mode} onChange={setMode} label="סוג ההרשמה" />
       <form onSubmit={onSubmit} noValidate className="space-y-4">
-        {isApartment && (
-          <fieldset className="space-y-4 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
-            <legend className="px-1 text-sm font-semibold text-slate-700 dark:text-slate-200">פרטי הדירה</legend>
-            <TextField label="שם הדירה" name="aptName" placeholder="דירת הגפן" value={values.aptName} onChange={onChange('aptName')} error={errors.aptName} required />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField label="עיר" name="city" autoComplete="address-level2" value={values.city} onChange={onChange('city')} error={errors.city} required />
-              <TextField label="כתובת" name="address" autoComplete="street-address" value={values.address} onChange={onChange('address')} error={errors.address} required />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
-                label="שכר דירה כולל (₪)"
-                name="totalRent"
-                type="number"
-                min="0"
-                inputMode="numeric"
-                value={values.totalRent}
-                onChange={onChange('totalRent')}
-                error={errors.totalRent}
-                required
-              />
-              <TextField
-                label="מספר שותפים מקסימלי"
-                name="maxRoommates"
-                type="number"
-                min="1"
-                max="12"
-                inputMode="numeric"
-                value={values.maxRoommates}
-                onChange={onChange('maxRoommates')}
-                error={errors.maxRoommates}
-                hint="כולל אותך"
-                required
-              />
-            </div>
-          </fieldset>
-        )}
+        {isApartment && <ApartmentFields values={values} errors={errors} onChange={onChange} />}
 
         {isApartment && <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">הפרטים שלך (אחראי/ת הדירה)</p>}
         <TextField label="שם מלא" name="name" autoComplete="name" value={values.name} onChange={onChange('name')} error={errors.name} required />

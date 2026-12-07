@@ -22,7 +22,8 @@ export function notFoundHandler(req, res, next) {
  * - anything else: 500 with a generic message (details are logged, not leaked)
  * @type {import('express').ErrorRequestHandler}
  */
-// eslint-disable-next-line no-unused-vars
+// Express treats a middleware as an error handler only when it has 4 parameters,
+// so `next` must stay in the list even though it is not used.
 export function errorHandler(error, req, res, next) {
   let status = error.status || 500;
   let code = error.code && typeof error.code === 'string' ? error.code : 'INTERNAL_ERROR';
@@ -53,13 +54,9 @@ export function errorHandler(error, req, res, next) {
     if (!error.publicMessage) message = 'אירעה שגיאה בשרת, נסו שוב מאוחר יותר';
   }
 
-  res.status(status).json({
-    ok: false,
-    error: {
-      message,
-      code,
-      ...(details !== undefined ? { details } : {}),
-      ...(!env.isProduction && status >= 500 ? { debug: error.message } : {}),
-    },
-  });
+  const body = { message, code };
+  if (details !== undefined) body.details = details;
+  // During development the real error text helps debugging; it is never sent in production.
+  if (!env.isProduction && status >= 500) body.debug = error.message;
+  res.status(status).json({ ok: false, error: body });
 }

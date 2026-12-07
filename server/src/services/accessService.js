@@ -13,7 +13,11 @@ import { AppError } from '../utils/AppError.js';
  * @typedef {{ id: number, role: 'lead'|'roommate', apartmentId: number|null, name: string, username: string }} Actor
  */
 
-/** @param {Actor|null} actor @returns {boolean} */
+/**
+ * Checks whether the actor has the lead role (of any apartment).
+ * @param {Actor|null} actor
+ * @returns {boolean}
+ */
 export const isLead = (actor) => actor?.role === 'lead';
 
 /**
@@ -75,22 +79,23 @@ export function assertApartmentMember(actor, apartmentId) {
 }
 
 /**
- * Management-level access: only the lead of that apartment.
+ * Lead-level access: only the lead of that apartment.
  * @param {Actor} actor
  * @param {number} apartmentId
  */
-export function assertApartmentManager(actor, apartmentId) {
+export function assertApartmentLead(actor, apartmentId) {
   assertAuthenticated(actor);
-  if (!canManageApartment(actor, apartmentId)) {
+  if (!isLeadOfApartment(actor, apartmentId)) {
     throw AppError.forbidden('רק אחראי/ת הדירה רשאי/ת לבצע פעולה זו');
   }
 }
 
 /**
+ * Checks whether the actor is the lead of the given apartment.
  * @param {Actor|null} actor
  * @param {number} apartmentId
- * @returns {boolean} True when the actor is the lead of the apartment.
+ * @returns {boolean}
  */
-export function canManageApartment(actor, apartmentId) {
+export function isLeadOfApartment(actor, apartmentId) {
   return isLead(actor) && actor.apartmentId === apartmentId;
 }

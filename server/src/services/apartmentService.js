@@ -12,17 +12,22 @@ import * as expenseRepository from '../repositories/expenseRepository.js';
 import * as eventRepository from '../repositories/eventRepository.js';
 import { assertValidEntity, pickEntityFields } from '../models/entities.js';
 import { AppError } from '../utils/AppError.js';
-import { assertApartmentManager, assertRole, canManageApartment } from './accessService.js';
+import { assertApartmentLead, assertRole, isLeadOfApartment } from './accessService.js';
+import { cascadeDeleteListing } from './listingService.js';
+
+/** How many random invite codes to try before giving up. */
+const INVITE_CODE_ATTEMPTS = 20;
+/** Invite code numbers are 4 digits: 1000 up to (not including) 10000. */
+const INVITE_CODE_MIN = 1000;
+const INVITE_CODE_MAX = 10000;
 
 /**
- * Throws 409 when the apartment has reached `maxRoommates`.
+ * Throws 409 when the apartment already has `maxRoommates` members.
  * @param {object} apartment
- * @param {{ ignoreUserId?: number }} [options] - A user that is already counted (e.g. being moved).
  * @returns {Promise<number>} Current member count.
  */
-export async function assertApartmentHasRoom(apartment, { ignoreUserId } = {}) {
-  const members = await userRepository.findByApartmentId(apartment.id);
-  const count = members.filter((member) => member.id !== ignoreUserId).length;
+export async function assertApartmentHasRoom(apartment) {
+  const count = await userRepository.countByApartmentId(apartment.id);
   if (count >= apartment.maxRoommates) {
     throw AppError.conflict(`הדירה "${apartment.name}" מלאה (${apartment.maxRoommates} שותפים לכל היותר)`);
   }
@@ -60,7 +65,7 @@ function presentApartment(apartment, actor, memberCount) {
   if (actor?.apartmentId === apartment.id) {
     Object.assign(base, { address: apartment.address, totalRent: apartment.totalRent, createdAt: apartment.createdAt });
   }
-  if (canManageApartment(actor, apartment.id)) base.inviteCode = apartment.inviteCode;
+  if (isLeadOfApartment(actor, apartment.id)) base.inviteCode = apartment.inviteCode;
   return base;
 }
 
@@ -71,10 +76,11 @@ function presentApartment(apartment, actor, memberCount) {
  */
 export async function listApartments(actor) {
   const [apartments, users] = await Promise.all([apartmentRepository.findAll(), userRepository.findAll()]);
-  const counts = users.reduce((acc, user) => {
-    if (user.apartmentId) acc[user.apartmentId] = (acc[user.apartmentId] || 0) + 1;
-    return acc;
-  }, {});
+  // Count the members of every apartment: { apartmentId: memberCount }.
+  const counts = {};
+  for (const user of users) {
+    if (user.apartmentId) counts[user.apartmentId] = (counts[user.apartmentId] || 0) + 1;
+  }
   return apartments.map((apartment) => presentApartment(apartment, actor, counts[apartment.id] || 0));
 }
 
@@ -102,9 +108,8 @@ export async function getApartment(actor, id) {
 async function generateInviteCode(city) {
   const prefixes = { 'כרמיאל': 'KRM', 'הוד השרון': 'HOD', 'תל אביב': 'TLV', 'חיפה': 'HFA' };
   const prefix = prefixes[city] || 'APT';
-  for (let attempt = 0; attempt < 20; attempt += 1) {
-    const code = `${prefix}-${randomInt(1000, 10000)}`;
-    // eslint-disable-next-line no-await-in-loop
+  for (let attempt = 0; attempt < INVITE_CODE_ATTEMPTS; attempt += 1) {
+    const code = `${prefix}-${randomInt(INVITE_CODE_MIN, INVITE_CODE_MAX)}`;
     if (!(await apartmentRepository.findByInviteCode(code))) return code;
   }
   throw new AppError(500, 'לא ניתן היה ליצור קוד הזמנה', 'INVITE_CODE');
@@ -137,7 +142,7 @@ export async function prepareNewApartment(input = {}) {
  */
 export async function updateApartment(actor, id, input) {
   await getApartmentOrThrow(id);
-  assertApartmentManager(actor, id);
+  assertApartmentLead(actor, id);
   const changes = pickEntityFields('apartment', input, { omit: ['inviteCode'] });
   assertValidEntity('apartment', changes, { partial: true });
 
@@ -155,23 +160,20 @@ export async function updateApartment(actor, id, input) {
  * removed, and all members - including the lead - are detached as roommates.
  * @param {import('./accessService.js').Actor} actor
  * @param {number} id
- * @param {(listingId: number) => Promise<object>} cascadeDeleteListing - Injected from listingService to avoid a cycle.
  * @returns {Promise<{ apartmentId: number, listings: number, expenses: number, events: number, detachedUsers: number }>}
  */
-export async function deleteApartment(actor, id, cascadeDeleteListing) {
+export async function deleteApartment(actor, id) {
   await getApartmentOrThrow(id);
-  assertApartmentManager(actor, id);
+  assertApartmentLead(actor, id);
 
   const listings = await listingRepository.findByApartmentId(id);
   for (const listing of listings) {
-    // eslint-disable-next-line no-await-in-loop
     await cascadeDeleteListing(listing.id);
   }
   const expenses = await expenseRepository.removeByApartmentId(id);
   const events = await eventRepository.removeByApartmentId(id);
   const members = await userRepository.findByApartmentId(id);
   for (const member of members) {
-    // eslint-disable-next-line no-await-in-loop
     await userRepository.update(member.id, { apartmentId: null, role: 'roommate' });
   }
   await apartmentRepository.remove(id);
@@ -230,7 +232,7 @@ async function getMemberOrThrow(apartmentId, userId) {
  */
 export async function removeMember(actor, apartmentId, userId) {
   await getApartmentOrThrow(apartmentId);
-  assertApartmentManager(actor, apartmentId);
+  assertApartmentLead(actor, apartmentId);
   if (userId === actor.id) throw AppError.conflict('לא ניתן להסיר את עצמך. יש להעביר קודם את תפקיד האחראי לשותף אחר');
   const user = await getMemberOrThrow(apartmentId, userId);
   await detachMember(user);
@@ -247,7 +249,7 @@ export async function removeMember(actor, apartmentId, userId) {
  */
 export async function transferLead(actor, apartmentId, userId) {
   await getApartmentOrThrow(apartmentId);
-  assertApartmentManager(actor, apartmentId);
+  assertApartmentLead(actor, apartmentId);
   if (userId === actor.id) throw AppError.badRequest('את/ה כבר אחראי/ת הדירה');
   await getMemberOrThrow(apartmentId, userId);
   await userRepository.update(userId, { role: 'lead' });

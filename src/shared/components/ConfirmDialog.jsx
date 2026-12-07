@@ -3,6 +3,7 @@ import { Modal } from './ui/Modal.jsx';
 
 /**
  * Generic confirmation dialog driven by `confirmDialog()` from the overlay store.
+ * It is built on Modal, so when it opens above a form modal, Escape closes only this dialog.
  * @param {{ options: import('../../app/store/overlayStore.js').ConfirmOptions | null, onResolve: (ok: boolean) => void }} props
  * @returns {JSX.Element}
  */

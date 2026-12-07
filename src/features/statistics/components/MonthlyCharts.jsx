@@ -6,7 +6,8 @@ import { formatCurrency, formatNumber } from '../../../utils/format.js';
 import { CHART_THEMES } from '../utils/chartTheme.js';
 
 /**
- * Tooltip in text tokens (values never painted in the series color); a swatch carries identity.
+ * The box shown when hovering a bar. Values are written in normal text color;
+ * a small colored square shows which series each value belongs to.
  * @param {{ active?: boolean, payload?: object[], label?: string, format: (v: number) => string }} props
  * @returns {JSX.Element|null}
  */
@@ -59,9 +60,9 @@ function ChartCard({ title, subtitle, legend, columns, rows, children, className
           <table className="w-full text-sm">
             <thead className="text-xs text-slate-500 dark:text-slate-400">
               <tr>
-                {columns.map((c) => (
-                  <th key={c.key} scope="col" className="border-b border-slate-200 px-2 py-2 text-start font-medium dark:border-slate-700">
-                    {c.label}
+                {columns.map((column) => (
+                  <th key={column.key} scope="col" className="border-b border-slate-200 px-2 py-2 text-start font-medium dark:border-slate-700">
+                    {column.label}
                   </th>
                 ))}
               </tr>
@@ -69,9 +70,9 @@ function ChartCard({ title, subtitle, legend, columns, rows, children, className
             <tbody>
               {rows.map((row, i) => (
                 <tr key={i} className="border-b border-slate-100 dark:border-slate-800">
-                  {columns.map((c) => (
-                    <td key={c.key} className="px-2 py-1.5 tabular-nums text-slate-700 dark:text-slate-200">
-                      {c.format ? c.format(row[c.key]) : row[c.key]}
+                  {columns.map((column) => (
+                    <td key={column.key} className="px-2 py-1.5 tabular-nums text-slate-700 dark:text-slate-200">
+                      {column.format ? column.format(row[column.key]) : row[column.key]}
                     </td>
                   ))}
                 </tr>
@@ -99,12 +100,12 @@ function ChartCard({ title, subtitle, legend, columns, rows, children, className
  */
 export function MonthlyCharts({ monthly, expensesByCategory, paidByMember }) {
   const { theme } = useAppPreferences();
-  const c = CHART_THEMES[theme];
-  const axis = { stroke: c.grid, tick: { fill: c.axis, fontSize: 12 }, tickLine: false };
+  const colors = CHART_THEMES[theme];
+  const axis = { stroke: colors.grid, tick: { fill: colors.axis, fontSize: 12 }, tickLine: false };
   const count = (v) => formatNumber(v);
   const money = (v) => formatCurrency(v);
-  const grid = <CartesianGrid stroke={c.grid} strokeDasharray="3 3" vertical={false} />;
-  const tooltip = (format) => <Tooltip cursor={{ fill: c.cursor }} content={<ChartTooltip format={format} />} />;
+  const grid = <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" vertical={false} />;
+  const tooltip = (format) => <Tooltip cursor={{ fill: colors.cursor }} content={<ChartTooltip format={format} />} />;
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -112,8 +113,8 @@ export function MonthlyCharts({ monthly, expensesByCategory, paidByMember }) {
         title="הרשמות מול ביטולים"
         subtitle="לפי חודש, 6 החודשים האחרונים"
         legend={[
-          { label: 'הרשמות', color: c.series1 },
-          { label: 'ביטולים', color: c.series2 },
+          { label: 'הרשמות', color: colors.series1 },
+          { label: 'ביטולים', color: colors.series2 },
         ]}
         columns={[
           { key: 'label', label: 'חודש' },
@@ -127,8 +128,8 @@ export function MonthlyCharts({ monthly, expensesByCategory, paidByMember }) {
           <XAxis dataKey="label" reversed {...axis} />
           <YAxis orientation="right" allowDecimals={false} width={32} {...axis} axisLine={false} />
           {tooltip(count)}
-          <Bar dataKey="applications" name="הרשמות" fill={c.series1} radius={[4, 4, 0, 0]} maxBarSize={22} />
-          <Bar dataKey="cancellations" name="ביטולים" fill={c.series2} radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="applications" name="הרשמות" fill={colors.series1} radius={[4, 4, 0, 0]} maxBarSize={22} />
+          <Bar dataKey="cancellations" name="ביטולים" fill={colors.series2} radius={[4, 4, 0, 0]} maxBarSize={22} />
         </BarChart>
       </ChartCard>
 
@@ -145,8 +146,8 @@ export function MonthlyCharts({ monthly, expensesByCategory, paidByMember }) {
           {grid}
           <XAxis dataKey="label" reversed {...axis} />
           <YAxis orientation="right" allowDecimals={false} width={32} {...axis} axisLine={false} />
-          <Tooltip cursor={{ stroke: c.axis, strokeDasharray: '3 3' }} content={<ChartTooltip format={count} />} />
-          <Area type="monotone" dataKey="views" name="צפיות" stroke={c.series1} strokeWidth={2} fill={c.series1} fillOpacity={0.12} activeDot={{ r: 5, stroke: c.surface, strokeWidth: 2 }} />
+          <Tooltip cursor={{ stroke: colors.axis, strokeDasharray: '3 3' }} content={<ChartTooltip format={count} />} />
+          <Area type="monotone" dataKey="views" name="צפיות" stroke={colors.series1} strokeWidth={2} fill={colors.series1} fillOpacity={0.12} activeDot={{ r: 5, stroke: colors.surface, strokeWidth: 2 }} />
         </AreaChart>
       </ChartCard>
 
@@ -164,7 +165,7 @@ export function MonthlyCharts({ monthly, expensesByCategory, paidByMember }) {
           <XAxis dataKey="label" reversed {...axis} />
           <YAxis orientation="right" width={48} {...axis} axisLine={false} tickFormatter={(v) => `₪${formatNumber(v)}`} />
           {tooltip(money)}
-          <Bar dataKey="expenses" name="הוצאות" fill={c.series1} radius={[4, 4, 0, 0]} maxBarSize={32} />
+          <Bar dataKey="expenses" name="הוצאות" fill={colors.series1} radius={[4, 4, 0, 0]} maxBarSize={32} />
         </BarChart>
       </ChartCard>
 
@@ -179,11 +180,11 @@ export function MonthlyCharts({ monthly, expensesByCategory, paidByMember }) {
         rows={expensesByCategory}
       >
         <BarChart data={expensesByCategory} layout="vertical" margin={{ top: 4, right: 8, left: 8, bottom: 0 }}>
-          <CartesianGrid stroke={c.grid} strokeDasharray="3 3" horizontal={false} />
+          <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" horizontal={false} />
           <XAxis type="number" reversed {...axis} tickFormatter={(v) => `₪${formatNumber(v)}`} />
           <YAxis type="category" dataKey="category" orientation="right" width={64} {...axis} axisLine={false} />
           {tooltip(money)}
-          <Bar dataKey="amount" name="סכום" fill={c.series1} radius={[4, 0, 0, 4]} maxBarSize={22} />
+          <Bar dataKey="amount" name="סכום" fill={colors.series1} radius={[4, 0, 0, 4]} maxBarSize={22} />
         </BarChart>
       </ChartCard>
 
@@ -198,11 +199,11 @@ export function MonthlyCharts({ monthly, expensesByCategory, paidByMember }) {
         className="lg:col-span-2"
       >
         <BarChart data={paidByMember} layout="vertical" margin={{ top: 4, right: 8, left: 8, bottom: 0 }}>
-          <CartesianGrid stroke={c.grid} strokeDasharray="3 3" horizontal={false} />
+          <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" horizontal={false} />
           <XAxis type="number" reversed {...axis} tickFormatter={(v) => `₪${formatNumber(v)}`} />
           <YAxis type="category" dataKey="name" orientation="right" width={88} {...axis} axisLine={false} />
           {tooltip(money)}
-          <Bar dataKey="amount" name="שילם/ה" fill={c.series1} radius={[4, 0, 0, 4]} maxBarSize={26} />
+          <Bar dataKey="amount" name="שילם/ה" fill={colors.series1} radius={[4, 0, 0, 4]} maxBarSize={26} />
         </BarChart>
       </ChartCard>
     </div>

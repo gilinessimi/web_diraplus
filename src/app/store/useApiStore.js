@@ -27,16 +27,12 @@ import {
   viewsApi,
 } from '../../services/api.js';
 
-/** Fallback enumerations until the bootstrap `meta` arrives. */
+/** Fallback lists until the bootstrap `meta` arrives (only the lists the forms read). */
 const DEFAULT_META = {
-  roles: { lead: 'אחראי דירה', roommate: 'שותף', guest: 'אורח' },
-  listingStatuses: ['open', 'filled'],
   roomTypes: [],
   amenities: [],
   expenseCategories: ['חשבונות', 'קניות', 'תחזוקה', 'ועד בית', 'אחר'],
   eventTypes: ['תורנות ניקיון', 'תשלום חשבון', 'אירוח', 'ביקור שוכר'],
-  applicationStatuses: ['registered', 'approved'],
-  applicationStatusLabels: { registered: 'נרשם', approved: 'אושר' },
 };
 
 const DATA_DEFAULTS = {
@@ -87,7 +83,7 @@ export function useApiStore(selector) {
 /* ================================================================ helpers */
 
 const get = () => apiStore.getState();
-const isManager = (role) => role === 'lead';
+const isLead = (role) => role === 'lead';
 
 /** @param {string} key @param {boolean} value */
 function setPending(key, value) {
@@ -102,7 +98,7 @@ const refreshers = {
   listings: async () => ({ listings: await listingsApi.list() }),
   apartments: async () => ({ apartments: await apartmentsApi.list() }),
   publicStats: async () => ({ publicStats: await statsApi.publicStats() }),
-  managedListings: async (s) => ({ managedListings: isManager(s.role) ? await listingsApi.managed() : [] }),
+  managedListings: async (s) => ({ managedListings: isLead(s.role) ? await listingsApi.managed() : [] }),
   apartment: async (s) => ({ apartment: s.user?.apartmentId ? await apartmentsApi.get(s.user.apartmentId) : null }),
   members: async (s) => ({ members: s.user ? await usersApi.members() : [] }),
   expenses: async (s) => ({ expenses: s.user?.apartmentId ? await expensesApi.list() : [] }),
@@ -111,7 +107,7 @@ const refreshers = {
   myApplications: async (s) => ({ myApplications: s.user ? await applicationsApi.mine() : [] }),
   applications: async (s) => {
     if (!s.user) return { applications: [] };
-    return { applications: isManager(s.role) ? await applicationsApi.list() : await applicationsApi.mine() };
+    return { applications: isLead(s.role) ? await applicationsApi.list() : await applicationsApi.mine() };
   },
   stats: async (s) => ({ stats: s.user?.apartmentId ? await statsApi.apartment() : null }),
 };
@@ -229,9 +225,14 @@ export const apiActions = {
   refresh: (keys) => refreshSlices(keys),
 
   /* ----------------------------------------------------------- listings */
-  /** @param {number} id @returns {Promise<object|null>} Fresh listing (for the detail modal). */
+  /**
+   * Loads one listing from the server (used by the detail modal when the listing
+   * is not in the store, e.g. a deep link). No toast: the modal shows "not found".
+   * @param {number} id
+   * @returns {Promise<object|null>} The listing, or null when it does not exist.
+   */
   async fetchListing(id) {
-    const result = await withPending(`listing:${id}`, () => listingsApi.get(id));
+    const result = await withPending(`listing:${id}`, () => listingsApi.get(id), { silent: true });
     return result.ok ? result.data : null;
   },
   /** @param {object} data */
@@ -259,13 +260,8 @@ export const apiActions = {
       /* analytics must never disturb the user */
     }
   },
-  /** @param {number} listingId @returns {Promise<object>} View stats (lead). */
-  fetchListingViewStats: (listingId) => withPending(`views:${listingId}`, () => viewsApi.listingStats(listingId), { silent: true }),
 
   /* ------------------------------------------------------- applications */
-  /** @param {number} listingId */
-  fetchListingApplications: (listingId) =>
-    withPending(`listingApplications:${listingId}`, () => listingsApi.applications(listingId)),
   /** @param {number} listingId */
   applyToListing: (listingId) =>
     withPending('apply', () => applicationsApi.register({ listingId }), {
@@ -326,21 +322,6 @@ export const apiActions = {
    * @param {{ startsAt: string, endTime: string, type?: string, excludeId?: number, apartmentId?: number }} query
    */
   checkAvailability: (query) => withPending('availability', () => eventsApi.availability(query), { silent: true }),
-
-  /* -------------------------------------------------------------- users */
-  /**
-   * Updates the logged-in user's own profile.
-   * @param {{ name?: string, phone?: string, password?: string, currentPassword?: string }} data
-   */
-  async updateProfile(data) {
-    const userId = sessionStore.getState().user?.id;
-    const result = await withPending('saveProfile', () => usersApi.update(userId, data), { success: 'הפרופיל עודכן', refresh: ['members'] });
-    if (result.ok) {
-      updateSessionUser(result.data);
-      apiStore.setState({ user: result.data });
-    }
-    return result;
-  },
 
   /* --------------------------------------------------------- apartments */
   /** @param {string} inviteCode - Joins and reloads everything (role scope changes). */

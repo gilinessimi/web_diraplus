@@ -55,7 +55,7 @@ function CalendarGridComponent({ grid, eventsByDay, selectedKey, todayKey, onSel
                   {events.slice(0, MAX_DOTS).map((event) => (
                     <span key={event.id} className={cn('h-2 w-2 rounded-full', EVENT_TYPE_STYLES[event.type]?.dot ?? 'bg-slate-400')} />
                   ))}
-                  {events.length > MAX_DOTS && <span className="text-[10px] font-semibold text-slate-500">+{events.length - MAX_DOTS}</span>}
+                  {events.length > MAX_DOTS && <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">+{events.length - MAX_DOTS}</span>}
                 </span>
               )}
               <span className="hidden w-full space-y-0.5 lg:block" aria-hidden="true">

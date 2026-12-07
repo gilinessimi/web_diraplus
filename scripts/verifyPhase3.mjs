@@ -168,9 +168,9 @@ try {
   });
   await check('apply + cancel application refresh myApplications', async () => {
     const before = apiStore.getState().myApplications.length;
-    assert.equal((await apiActions.applyToListing(5, 'היי')).ok, true);
+    assert.equal((await apiActions.applyToListing(5)).ok, true);
     assert.equal(apiStore.getState().myApplications.length, before + 1);
-    assert.equal((await apiActions.cancelApplicationForListing(5, 'שיניתי דעה')).ok, true);
+    assert.equal((await apiActions.cancelApplicationForListing(5)).ok, true);
     assert.equal(apiStore.getState().myApplications.length, before);
   });
   await check('recordView silently bumps the local view counter', async () => {

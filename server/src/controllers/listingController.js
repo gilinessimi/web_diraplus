@@ -8,9 +8,13 @@ import { parseId, parseOptionalId } from '../utils/AppError.js';
 
 /**
  * GET /api/listings?status=&city=&apartmentId= (optional auth)
+ * Only plain text values are accepted for status and city. A query such as
+ * `?city[$ne]=x` arrives as an object and would become a MongoDB operator
+ * (operator injection), so it is ignored.
  */
 export const list = asyncHandler(async (req, res) => {
-  const { status, city } = req.query;
+  const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+  const city = typeof req.query.city === 'string' ? req.query.city : undefined;
   const apartmentId = parseOptionalId(req.query.apartmentId, 'מזהה דירה');
   sendData(res, await listingService.listListings(req.user, { status, city, apartmentId }));
 });

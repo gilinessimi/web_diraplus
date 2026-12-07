@@ -5,14 +5,22 @@ import { Icon } from './Icon.jsx';
 const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
 
 /**
- * Accessible modal dialog: Escape / backdrop closes, focus moves into the dialog
+ * Ids of the modals that are open right now, in the order they were opened.
+ * The last id is the modal on top (e.g. a confirm dialog above a form).
+ * Only the top modal closes on Escape.
+ */
+const openModalIds = [];
+
+/**
+ * Accessible modal dialog: Escape (top modal only) / backdrop closes, focus moves into the dialog
  * and returns to the previously focused element, body scroll is locked.
  * Full-screen sheet on mobile, centred card from `sm` up.
  * @param {{ open: boolean, onClose: () => void, title: string, size?: keyof typeof SIZES, footer?: React.ReactNode, children: React.ReactNode }} props
  * @returns {JSX.Element|null}
  */
 export function Modal({ open, onClose, title, size = 'md', footer, children }) {
-  const titleId = useId();
+  const modalId = useId();
+  const titleId = `${modalId}-title`;
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -20,18 +28,25 @@ export function Modal({ open, onClose, title, size = 'md', footer, children }) {
   // Depends on `open` only: an inline onClose must not re-run this (it would steal focus while typing).
   useEffect(() => {
     if (!open) return undefined;
+    openModalIds.push(modalId);
     const previouslyFocused = document.activeElement;
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
     panelRef.current?.querySelector('input, select, textarea, button:not([data-close])')?.focus();
-    const onKey = (event) => event.key === 'Escape' && onCloseRef.current();
+
+    const onKey = (event) => {
+      const isTopModal = openModalIds[openModalIds.length - 1] === modalId;
+      if (event.key === 'Escape' && isTopModal) onCloseRef.current();
+    };
     document.addEventListener('keydown', onKey);
+
     return () => {
+      openModalIds.splice(openModalIds.indexOf(modalId), 1);
       document.body.style.overflow = overflow;
       document.removeEventListener('keydown', onKey);
       previouslyFocused?.focus?.();
     };
-  }, [open]);
+  }, [open, modalId]);
 
   if (!open) return null;
   return (
@@ -55,7 +70,7 @@ export function Modal({ open, onClose, title, size = 'md', footer, children }) {
             type="button"
             data-close
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             aria-label="סגירה"
           >
             <Icon name="x" />

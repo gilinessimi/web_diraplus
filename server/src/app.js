@@ -3,6 +3,7 @@
  */
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import { env } from './config/env.js';
 import apiRouter from './routes/index.js';
 import { connectDbMiddleware } from './middleware/connectDbMiddleware.js';
@@ -34,8 +35,9 @@ function corsOrigin(origin, callback) {
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
 
+  // Security headers, as recommended in the course's cyber-security lecture.
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(cors({ origin: corsOrigin }));
   app.use(express.json({ limit: '100kb' }));
   app.use(requestLogger);

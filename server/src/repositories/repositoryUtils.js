@@ -32,13 +32,3 @@ export function sanitizeChanges(changes = {}) {
 export function escapeRegex(text) {
   return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
-
-/**
- * Normalises a numeric id coming from routes/services.
- * @param {unknown} value
- * @returns {number} The integer id, or NaN when invalid.
- */
-export function toId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : Number.NaN;
-}

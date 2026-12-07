@@ -11,7 +11,7 @@ import * as eventRepository from '../repositories/eventRepository.js';
 import * as viewRepository from '../repositories/viewRepository.js';
 import { assertValidEntity, LISTING_STATUSES, pickEntityFields } from '../models/entities.js';
 import { AppError } from '../utils/AppError.js';
-import { assertApartmentManager, assertRole, canManageApartment } from './accessService.js';
+import { assertApartmentLead, assertRole, isLeadOfApartment } from './accessService.js';
 
 /**
  * Loads a listing or throws 404.
@@ -25,8 +25,21 @@ export async function getListingOrThrow(id) {
 }
 
 /**
+ * Counts applications per status, e.g. `{ registered: 2, approved: 1 }`.
+ * @param {object[]} applications
+ * @returns {Record<string, number>}
+ */
+function countByStatus(applications) {
+  const counts = {};
+  for (const application of applications) {
+    counts[application.status] = (counts[application.status] || 0) + 1;
+  }
+  return counts;
+}
+
+/**
  * Adds apartment name, publisher name, view count and application count.
- * Management-only stats (`applicationsByStatus`) are added for managers.
+ * The lead of the listing's apartment also gets `applicationsByStatus`.
  * @param {object[]} listings
  * @param {import('./accessService.js').Actor|null} actor
  * @returns {Promise<object[]>}
@@ -51,14 +64,14 @@ export async function enrichListings(listings, actor) {
       publisherName: publisherById.get(listing.publisherId)?.name ?? '',
       viewCount: viewCounts[listing.id] ?? 0,
       applicationCount: own.length,
-      canManage: canManageApartment(actor, listing.apartmentId),
+      canManage: isLeadOfApartment(actor, listing.apartmentId),
     };
     if (actor) {
       const mine = own.find((a) => a.userId === actor.id);
       enriched.myApplication = mine ? { id: mine.id, status: mine.status, createdAt: mine.createdAt } : null;
     }
     if (enriched.canManage) {
-      enriched.applicationsByStatus = own.reduce((acc, a) => ({ ...acc, [a.status]: (acc[a.status] || 0) + 1 }), {});
+      enriched.applicationsByStatus = countByStatus(own);
     }
     return enriched;
   });
@@ -83,7 +96,9 @@ export async function listListings(actor, filter = {}) {
  */
 export async function listManagedListings(actor) {
   assertRole(actor, ['lead']);
-  const listings = await listingRepository.findByApartmentId(actor.apartmentId ?? -1);
+  // A lead always has an apartment; this check only protects against broken data.
+  if (!actor.apartmentId) return [];
+  const listings = await listingRepository.findByApartmentId(actor.apartmentId);
   return enrichListings(listings, actor);
 }
 
@@ -111,7 +126,7 @@ export async function createListing(actor, input = {}) {
   if (!apartmentId) throw AppError.badRequest('יש לבחור דירה עבור המודעה');
   const apartment = await apartmentRepository.findById(apartmentId);
   if (!apartment) throw AppError.notFound('הדירה לא נמצאה');
-  assertApartmentManager(actor, apartmentId);
+  assertApartmentLead(actor, apartmentId);
 
   const data = {
     status: 'open',
@@ -140,7 +155,7 @@ export async function createListing(actor, input = {}) {
  */
 export async function updateListing(actor, id, input = {}) {
   const listing = await getListingOrThrow(id);
-  assertApartmentManager(actor, listing.apartmentId);
+  assertApartmentLead(actor, listing.apartmentId);
   const changes = pickEntityFields('listing', input, { omit: ['apartmentId', 'publisherId'] });
   if (!Object.keys(changes).length) throw AppError.badRequest('לא נשלחו שדות לעדכון');
   assertValidEntity('listing', changes, { partial: true });
@@ -149,9 +164,9 @@ export async function updateListing(actor, id, input = {}) {
 }
 
 /**
- * Cascade delete without permission checks (internal - used by `deleteListing`
- * and by apartment deletion): removes the listing's events, applications,
- * cancellations and views, then the listing itself.
+ * Deletes a listing together with its events, applications, cancellations and views.
+ * It does not check permissions: it is called by `deleteListing` and by
+ * `apartmentService.deleteApartment`, which check them first.
  * @param {number} id
  * @returns {Promise<{ listingId: number, events: number, applications: number, cancellations: number, views: number }>}
  */
@@ -174,6 +189,6 @@ export async function cascadeDeleteListing(id) {
  */
 export async function deleteListing(actor, id) {
   const listing = await getListingOrThrow(id);
-  assertApartmentManager(actor, listing.apartmentId);
+  assertApartmentLead(actor, listing.apartmentId);
   return cascadeDeleteListing(id);
 }

@@ -1,6 +1,5 @@
 import { Badge, Button, Card, Icon, PageHeader } from '../../../shared/components/ui/index.js';
-import { apiActions } from '../../../app/store/useApiStore.js';
-import { confirmDialog, openModal } from '../../../app/store/overlayStore.js';
+import { openModal } from '../../../app/store/overlayStore.js';
 import { useSession } from '../../../app/hooks/useSession.js';
 import { formatTime } from '../../../utils/format.js';
 import { EVENT_TYPE_STYLES } from '../../../utils/domainStyles.js';
@@ -8,15 +7,7 @@ import { cn } from '../../../utils/cn.js';
 import { CalendarGrid } from '../components/CalendarGrid.jsx';
 import { useCalendar } from '../hooks/useCalendar.js';
 import { formatDayTitle } from '../utils/calendarUtils.js';
-
-/**
- * Deletes an event after confirmation.
- * @param {object} event
- */
-async function removeEvent(event) {
-  const ok = await confirmDialog({ title: 'מחיקת אירוע', message: `למחוק את "${event.title}" מהיומן?`, confirmLabel: 'מחיקה', tone: 'danger' });
-  if (ok) await apiActions.deleteEvent(event.id);
-}
+import { confirmDeleteEvent } from '../utils/eventActions.js';
 
 /**
  * Interactive personal & apartment calendar: month navigation (קודם / הבא),
@@ -122,12 +113,12 @@ export default function EventsCalendar() {
                           {event.assignedUserName && <Badge>אחראי/ת: {event.assignedUserName}</Badge>}
                           {event.scope === 'viewing' && <Badge tone="violet">ביקור בחדר שנרשמת אליו</Badge>}
                         </div>
-                        {event.listingTitle && <p className="mt-1 text-xs text-slate-500">מודעה: {event.listingTitle}</p>}
+                        {event.listingTitle && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">מודעה: {event.listingTitle}</p>}
                       </div>
                       {event.canEdit && (
                         <div className="flex shrink-0 gap-1">
-                          <Button size="sm" variant="ghost" icon="edit" aria-label={`עריכת ${event.title}`} onClick={() => openModal('eventForm', { event })} />
-                          <Button size="sm" variant="ghost" icon="trash" aria-label={`מחיקת ${event.title}`} onClick={() => removeEvent(event)} />
+                          <Button size="sm" variant="ghost" icon="edit" aria-label={`עריכת ${event.title}`} onClick={() => openModal('eventForm', { calendarEvent: event })} />
+                          <Button size="sm" variant="ghost" icon="trash" aria-label={`מחיקת ${event.title}`} onClick={() => confirmDeleteEvent(event)} />
                         </div>
                       )}
                     </div>

@@ -11,8 +11,8 @@ const selectAuthPending = (s) => ({ login: Boolean(s.pending.login), register: B
 
 /**
  * @returns {{
- *   user: object|null, token: string|null, role: 'guest'|'roommate'|'lead',
- *   isAuthenticated: boolean, isLead: boolean, isRoommate: boolean,
+ *   user: object|null, role: 'guest'|'roommate'|'lead',
+ *   isAuthenticated: boolean, isLead: boolean,
  *   hasApartment: boolean, isLoggingIn: boolean, isRegistering: boolean,
  *   login: typeof login, register: typeof register, registerApartment: typeof registerApartment, logout: typeof logout
  * }}
@@ -23,11 +23,9 @@ export function useSession() {
   const role = token && user ? user.role : 'guest';
   return {
     user: token ? user : null,
-    token,
     role,
     isAuthenticated: role !== 'guest',
     isLead: role === 'lead',
-    isRoommate: role === 'roommate',
     hasApartment: Boolean(token && user?.apartmentId),
     isLoggingIn: pending.login,
     isRegistering: pending.register,

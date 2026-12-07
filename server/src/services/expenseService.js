@@ -16,9 +16,21 @@ import { assertValidEntity, EXPENSE_CATEGORIES, pickEntityFields } from '../mode
 import { AppError } from '../utils/AppError.js';
 import { assertApartmentMember, isLead, resolveApartmentScope } from './accessService.js';
 
-/** Converts shekels to integer agorot. @param {number} amount @returns {number} */
+/** Debt repayments are saved as expenses with this title. The statistics do not count them as spending. */
+export const DEBT_REPAYMENT_TITLE = 'החזר חוב';
+
+/**
+ * Converts shekels to whole agorot.
+ * @param {number} amount
+ * @returns {number}
+ */
 const toCents = (amount) => Math.round(Number(amount) * 100);
-/** Converts agorot back to shekels. @param {number} cents @returns {number} */
+
+/**
+ * Converts agorot back to shekels.
+ * @param {number} cents
+ * @returns {number}
+ */
 const fromCents = (cents) => Math.round(cents) / 100;
 
 /**
@@ -119,8 +131,11 @@ export async function getDebtBalances(actor, requestedApartmentId) {
   const balances = calculateNetBalances(expenses, [...members.keys()]);
 
   // Former members that still appear in expenses need names too.
-  const missing = [...balances.keys()].filter((id) => !members.has(id));
-  if (missing.length) (await userRepository.findByIds(missing)).forEach((u) => members.set(u.id, u));
+  const missingIds = [...balances.keys()].filter((id) => !members.has(id));
+  if (missingIds.length) {
+    const formerMembers = await userRepository.findByIds(missingIds);
+    for (const user of formerMembers) members.set(user.id, user);
+  }
   const nameOf = (id) => members.get(id)?.name ?? `משתמש #${id}`;
 
   return {
@@ -172,24 +187,43 @@ function canEditExpense(actor, expense) {
 }
 
 /**
- * Validates that payer and participants are members of the apartment.
+ * Checks that the payer and the participants are allowed users (normally the apartment members).
  * @param {object} data
- * @param {Map<number, object>} members
+ * @param {Map<number, object>|Set<number>} allowedUsers - Anything with `.has(userId)`.
  */
-function assertParticipantsAreMembers(data, members) {
-  if (data.paidByUserId !== undefined && !members.has(data.paidByUserId)) {
+function assertParticipantsAreMembers(data, allowedUsers) {
+  if (data.paidByUserId !== undefined && !allowedUsers.has(data.paidByUserId)) {
     throw AppError.badRequest('המשלם/ת חייב/ת להיות שותף/ה בדירה');
   }
   if (data.splitBetweenUserIds) {
-    const outsiders = data.splitBetweenUserIds.filter((id) => !members.has(id));
+    const outsiders = data.splitBetweenUserIds.filter((id) => !allowedUsers.has(id));
     if (outsiders.length) throw AppError.badRequest('ניתן לחלק הוצאה רק בין שותפי הדירה');
   }
 }
 
 /**
- * Adds an expense. Defaults: payer = actor,
- * split = all current members, date = now.
- * Only the lead may record an expense on behalf of another member.
+ * Checks and saves a new expense (shared by createExpense and settleDebt).
+ * Only the lead may record an expense that another user paid.
+ * @param {import('./accessService.js').Actor} actor
+ * @param {object} data - The full expense, defaults already filled in.
+ * @param {Map<number, object>|Set<number>} allowedUsers - Users that may pay or share it.
+ * @returns {Promise<object>}
+ */
+async function saveNewExpense(actor, data, allowedUsers) {
+  if (typeof data.amount === 'string') data.amount = Number(data.amount);
+  if (data.paidByUserId !== actor.id && !isLead(actor)) {
+    throw AppError.forbidden('רק אחראי/ת הדירה רשאי/ת לרשום הוצאה בשם שותף אחר');
+  }
+  assertValidEntity('expense', data);
+  assertParticipantsAreMembers(data, allowedUsers);
+  data.amount = fromCents(toCents(data.amount));
+  data.date = new Date(data.date).toISOString();
+  return expenseRepository.create(data);
+}
+
+/**
+ * Adds an expense. Defaults: payer = the actor, split = all current members,
+ * date = now, category = 'אחר'.
  * @param {import('./accessService.js').Actor} actor
  * @param {object} input
  * @returns {Promise<object>}
@@ -205,36 +239,52 @@ export async function createExpense(actor, input = {}) {
   };
   if (data.paidByUserId === undefined) data.paidByUserId = actor.id;
   if (!data.splitBetweenUserIds || !data.splitBetweenUserIds.length) data.splitBetweenUserIds = [...members.keys()];
-  if (typeof data.amount === 'string') data.amount = Number(data.amount);
+  return saveNewExpense(actor, data, members);
+}
 
-  if (data.paidByUserId !== actor.id && !isLead(actor)) {
-    throw AppError.forbidden('רק אחראי/ת הדירה רשאי/ת לרשום הוצאה בשם שותף אחר');
+/**
+ * Users who may take part in a debt repayment: the current members, plus former
+ * members who still have an open (non-zero) balance in this apartment.
+ * @param {number} apartmentId
+ * @returns {Promise<Set<number>>}
+ */
+async function loadSettlementParties(apartmentId) {
+  const [expenses, members] = await Promise.all([
+    expenseRepository.findByApartmentId(apartmentId),
+    loadMembers(apartmentId),
+  ]);
+  const parties = new Set(members.keys());
+  for (const [userId, balance] of calculateNetBalances(expenses)) {
+    if (balance.net !== 0) parties.add(userId);
   }
-  assertValidEntity('expense', data);
-  assertParticipantsAreMembers(data, members);
-  data.amount = fromCents(toCents(data.amount));
-  data.date = new Date(data.date).toISOString();
-  return expenseRepository.create(data);
+  return parties;
 }
 
 /**
  * Records a debt repayment as a special expense: the debtor "pays" the amount
- * and the creditor is the only participant - this moves exactly `amount`
- * from the debtor's debt to zero, re-using the same balance algorithm.
+ * and the creditor is the only participant. The normal balance algorithm then
+ * lowers the debt by exactly `amount`.
+ * The actor must be a member of the apartment; the other side may also be a
+ * former member who still has an open balance (shown in the settlements list).
  * @param {import('./accessService.js').Actor} actor
  * @param {{ toUserId: number, amount: number, fromUserId?: number }} input
  * @returns {Promise<object>} The repayment expense.
  */
 export async function settleDebt(actor, { toUserId, amount, fromUserId } = {}) {
   const payerId = fromUserId ? Number(fromUserId) : actor.id;
-  if (payerId === Number(toUserId)) throw AppError.badRequest('לא ניתן להחזיר חוב לעצמך');
-  return createExpense(actor, {
-    title: 'החזר חוב',
-    amount: Number(amount),
+  const receiverId = Number(toUserId);
+  if (payerId === receiverId) throw AppError.badRequest('לא ניתן להחזיר חוב לעצמך');
+  const apartmentId = resolveApartmentScope(actor);
+  const data = {
+    date: new Date().toISOString(),
     category: 'אחר',
     paidByUserId: payerId,
-    splitBetweenUserIds: [Number(toUserId)],
-  });
+    title: DEBT_REPAYMENT_TITLE,
+    amount: Number(amount),
+    splitBetweenUserIds: [receiverId],
+    apartmentId,
+  };
+  return saveNewExpense(actor, data, await loadSettlementParties(apartmentId));
 }
 
 /**
@@ -252,6 +302,7 @@ async function getEditableExpense(actor, id) {
 }
 
 /**
+ * Updates an expense (its payer or the apartment lead).
  * @param {import('./accessService.js').Actor} actor
  * @param {number} id
  * @param {object} input
@@ -272,6 +323,7 @@ export async function updateExpense(actor, id, input = {}) {
 }
 
 /**
+ * Deletes an expense (its payer or the apartment lead).
  * @param {import('./accessService.js').Actor} actor
  * @param {number} id
  * @returns {Promise<{ id: number }>}

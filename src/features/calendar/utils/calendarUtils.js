@@ -6,7 +6,6 @@ import { toDateKey } from '../../../utils/dates.js';
 export const WEEKDAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
 export const WEEKDAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
-const monthTitleFormatter = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
 const dayTitleFormatter = new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /**
@@ -40,9 +39,6 @@ export function groupEventsByDay(events) {
     });
   return map;
 }
-
-/** @param {number} year @param {number} month @returns {string} "נובמבר 2026" */
-export const formatMonthTitle = (year, month) => monthTitleFormatter.format(new Date(year, month, 1));
 
 /** @param {string} dateKey @returns {string} "יום שלישי, 3 בנובמבר" */
 export const formatDayTitle = (dateKey) => dayTitleFormatter.format(new Date(`${dateKey}T12:00:00`));

@@ -79,17 +79,15 @@ function toQueryString(query) {
  *   body?: unknown,
  *   query?: Record<string, unknown>,
  *   timeout?: number,
- *   auth?: boolean,
- *   signal?: AbortSignal
+ *   auth?: boolean
  * }} [options] - `auth: false` skips the Authorization header.
  * @returns {Promise<T>} The `data` field of the response.
  * @throws {ApiError}
  */
-export async function request(path, { method = 'GET', body, query, timeout = DEFAULT_TIMEOUT_MS, auth = true, signal } = {}) {
+export async function request(path, { method = 'GET', body, query, timeout = DEFAULT_TIMEOUT_MS, auth = true } = {}) {
+  // The AbortController cancels the request when it takes longer than `timeout`.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new DOMException('timeout', 'TimeoutError')), timeout);
-  const onExternalAbort = () => controller.abort(signal.reason);
-  signal?.addEventListener('abort', onExternalAbort, { once: true });
+  const timer = setTimeout(() => controller.abort(), timeout);
 
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -104,15 +102,14 @@ export async function request(path, { method = 'GET', body, query, timeout = DEF
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     });
-  } catch (error) {
-    const timedOut = controller.signal.reason?.name === 'TimeoutError';
-    if (signal?.aborted && !timedOut) throw new ApiError('הבקשה בוטלה', { code: 'ABORTED' });
-    throw timedOut
-      ? new ApiError('השרת לא הגיב בזמן. נסו שוב בעוד רגע', { code: 'TIMEOUT', isTimeout: true })
-      : new ApiError('לא ניתן להתחבר לשרת. בדקו את החיבור לאינטרנט', { code: 'NETWORK_ERROR', isNetworkError: true });
+  } catch {
+    // The only reason the controller is aborted is our timeout.
+    if (controller.signal.aborted) {
+      throw new ApiError('השרת לא הגיב בזמן. נסו שוב בעוד רגע', { code: 'TIMEOUT', isTimeout: true });
+    }
+    throw new ApiError('לא ניתן להתחבר לשרת. בדקו את החיבור לאינטרנט', { code: 'NETWORK_ERROR', isNetworkError: true });
   } finally {
     clearTimeout(timer);
-    signal?.removeEventListener('abort', onExternalAbort);
   }
 
   let payload = null;
@@ -160,7 +157,6 @@ export const authApi = {
    */
   registerApartment: (data) =>
     request('/auth/register-apartment', { method: 'POST', body: data, auth: false, timeout: COLD_START_TIMEOUT_MS }),
-  me: () => request('/auth/me'),
   logout: () => request('/auth/logout', { method: 'POST' }),
 };
 
@@ -170,8 +166,6 @@ export const listingsApi = {
   managed: () => request('/listings/managed'),
   /** @param {number} id */
   get: (id) => request(`/listings/${id}`),
-  /** @param {number} id */
-  applications: (id) => request(`/listings/${id}/applications`),
   /** @param {object} data */
   create: (data) => request('/listings', { method: 'POST', body: data }),
   /** @param {number} id @param {object} data */
@@ -225,16 +219,10 @@ export const eventsApi = {
 export const viewsApi = {
   /** @param {number} listingId */
   record: (listingId) => request('/views', { method: 'POST', body: { listingId } }),
-  /** @param {number} listingId */
-  listingStats: (listingId) => request(`/views/listing/${listingId}`),
 };
 
 export const usersApi = {
   members: () => request('/users/me/apartment-members'),
-  /** @param {number} id */
-  get: (id) => request(`/users/${id}`),
-  /** @param {number} id @param {object} data - Own profile only. */
-  update: (id, data) => request(`/users/${id}`, { method: 'PUT', body: data }),
 };
 
 export const apartmentsApi = {
@@ -244,8 +232,6 @@ export const apartmentsApi = {
   /** @param {string} inviteCode */
   join: (inviteCode) => request('/apartments/join', { method: 'POST', body: { inviteCode } }),
   leave: () => request('/apartments/leave', { method: 'POST' }),
-  /** @param {number} id @param {object} data */
-  update: (id, data) => request(`/apartments/${id}`, { method: 'PUT', body: data }),
   /** @param {number} id */
   remove: (id) => request(`/apartments/${id}`, { method: 'DELETE' }),
   /** @param {number} id @param {number} userId */

@@ -9,6 +9,7 @@ import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 
 const HEADER = { alg: 'HS256', typ: 'JWT' };
+const SECONDS_PER_HOUR = 3600;
 
 /** @param {object} value @returns {string} */
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -24,7 +25,7 @@ const sign = (data) => createHmac('sha256', env.tokenSecret).update(data).digest
  */
 export function signToken(user, { ttlHours = env.tokenTtlHours } = {}) {
   const issuedAt = Math.floor(Date.now() / 1000);
-  const payload = { sub: user.id, role: user.role, iat: issuedAt, exp: issuedAt + Math.round(ttlHours * 3600) };
+  const payload = { sub: user.id, role: user.role, iat: issuedAt, exp: issuedAt + Math.round(ttlHours * SECONDS_PER_HOUR) };
   const unsigned = `${encode(HEADER)}.${encode(payload)}`;
   return { token: `${unsigned}.${sign(unsigned)}`, expiresAt: new Date(payload.exp * 1000).toISOString() };
 }

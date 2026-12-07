@@ -36,18 +36,16 @@ export const updateStatus = asyncHandler(async (req, res) => {
 });
 
 /**
- * DELETE /api/applications/:id - body or query: { reason? } (applicant, lead)
+ * DELETE /api/applications/:id (applicant, lead)
  */
 export const unregister = asyncHandler(async (req, res) => {
-  const reason = req.body?.reason ?? req.query.reason;
-  sendData(res, await applicationService.unregister(req.user, parseId(req.params.id), reason));
+  sendData(res, await applicationService.unregister(req.user, parseId(req.params.id)));
 });
 
 /**
  * DELETE /api/applications/listing/:listingId - cancel my registration for a listing
  */
 export const unregisterFromListing = asyncHandler(async (req, res) => {
-  const reason = req.body?.reason ?? req.query.reason;
   const listingId = parseId(req.params.listingId, 'מזהה מודעה');
-  sendData(res, await applicationService.unregisterFromListing(req.user, listingId, reason));
+  sendData(res, await applicationService.unregisterFromListing(req.user, listingId));
 });

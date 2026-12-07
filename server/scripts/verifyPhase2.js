@@ -14,6 +14,7 @@ const { createApp } = await import('../src/app.js');
 const { splitAmount, calculateNetBalances, simplifyDebts } = await import('../src/services/expenseService.js');
 const { signToken } = await import('../src/services/tokenService.js');
 const { intervalsOverlap } = await import('../src/services/eventService.js');
+const { env } = await import('../src/config/env.js');
 
 await connectDb({ forceMemory: !process.argv.includes('--mongo') });
 const server = createApp().listen(0);
@@ -85,6 +86,12 @@ try {
   });
   await check('invalid id param -> 400', async () => {
     assert.equal((await api('GET', '/listings/abc')).status, 400);
+  });
+  await check('helmet security headers are set; CORS still allows the client origin', async () => {
+    const origin = env.clientOrigins[0];
+    const response = await fetch(`${BASE}/health`, { headers: { Origin: origin } });
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(response.headers.get('access-control-allow-origin'), origin === '*' ? '*' : origin);
   });
 
   /* ---------------------------------------------------------------- auth */
@@ -396,13 +403,13 @@ try {
 
   /* ---------------------------------------------------------------- views */
   group('Views');
-  await check('guest view recorded; repeated user view deduplicated; manager view ignored', async () => {
+  await check('guest view recorded; repeated user view deduplicated; lead view ignored', async () => {
     const g = await api('POST', '/views', { body: { listingId: 5 } });
     assert.equal(g.body.data.recorded, true);
     assert.equal((await api('POST', '/views', { token: alon, body: { listingId: 5 } })).body.data.recorded, true);
     const dup = (await api('POST', '/views', { token: alon, body: { listingId: 5 } })).body.data;
     assert.deepEqual([dup.recorded, dup.reason], [false, 'duplicate']);
-    assert.equal((await api('POST', '/views', { token: lead, body: { listingId: 3 } })).body.data.reason, 'manager');
+    assert.equal((await api('POST', '/views', { token: lead, body: { listingId: 3 } })).body.data.reason, 'lead');
   });
   await check('view stats only for managers of the listing', async () => {
     assert.equal((await api('GET', '/views/listing/5', { token: lead })).status, 403);
@@ -521,6 +528,60 @@ try {
     assert.equal((await api('GET', '/auth/me', { token: maya })).body.data.apartmentId, null);
   });
 
+  /* ------------------------------------------------------------ bug fixes */
+  group('Bug fixes');
+  await check('B6: query operators in ?city / ?status are ignored (no operator injection)', async () => {
+    const all = (await api('GET', '/listings')).body.data.length;
+    const injected = await api('GET', `/listings?${encodeURI('city[$ne]=כרמיאל&status[$ne]=open')}`);
+    assert.equal(injected.status, 200);
+    assert.equal(injected.body.data.length, all);
+  });
+  await check('B9: POST /views -> 201 when the view is counted, 200 when it is not', async () => {
+    assert.equal((await api('POST', '/views', { body: { listingId: 5 } })).status, 201);
+    const skipped = await api('POST', '/views', { token: yonatan, body: { listingId: 5 } });
+    assert.deepEqual([skipped.status, skipped.body.data.recorded, skipped.body.data.reason], [200, false, 'lead']);
+  });
+  let choreId;
+  await check('B8: approving a member of another apartment unassigns their old events and cancels their other registrations', async () => {
+    // The roommate (id 3, apartment 1) has a chore, a pending registration to listing 4 and a big
+    // shared expense (the expense is used by the B1 check below).
+    const chore = await api('POST', '/events', { token: roommate, body: { title: 'ניקיון סלון', type: 'תורנות ניקיון', startsAt: day(40, 10), endTime: day(40, 11) } });
+    assert.equal(chore.status, 201);
+    choreId = chore.body.data.id;
+    const expense = await api('POST', '/expenses', { token: lead, body: { title: 'שיפוץ מטבח', amount: 10000, splitBetweenUserIds: [2, 3] } });
+    assert.equal(expense.status, 201);
+    const mineBefore = (await api('GET', '/applications/mine', { token: roommate })).body.data;
+    assert.ok(mineBefore.some((a) => a.listingId === 4 && a.status === 'registered'));
+
+    const listing = await api('POST', '/listings', {
+      token: joiner,
+      body: { title: 'חדר בדירת הבדיקה', neighborhood: 'הדר', monthlyRent: 1800, moveInDate: '2030-03-01', roomType: 'חדר פרטי', contactPhone: '050-1234567' },
+    });
+    assert.equal(listing.status, 201);
+    const app = (await api('POST', '/applications', { token: roommate, body: { listingId: listing.body.data.id } })).body.data;
+    const res = await api('PATCH', `/applications/${app.id}/status`, { token: joiner, body: { status: 'approved' } });
+    assert.equal(res.status, 200);
+    assert.equal((await api('GET', '/auth/me', { token: roommate })).body.data.apartmentId, newApartmentId);
+
+    const oldChore = (await api('GET', '/events', { token: lead })).body.data.find((e) => e.id === choreId);
+    assert.equal(oldChore.assignedUserId, null, 'unassigned from the chore of the old apartment');
+    const mineAfter = (await api('GET', '/applications/mine', { token: roommate })).body.data;
+    assert.deepEqual(mineAfter.map((a) => [a.listingId, a.status]), [[listing.body.data.id, 'approved']], 'the registration to listing 4 was cancelled');
+  });
+  await check('B1: a debt with a former member can still be settled', async () => {
+    const before = (await api('GET', '/expenses/balances', { token: lead })).body.data;
+    const debt = before.settlements.find((s) => s.fromUserId === 3);
+    assert.ok(debt, 'the former member (id 3) still owes money in apartment 1');
+    const res = await api('POST', '/expenses/settle', { token: lead, body: { fromUserId: 3, toUserId: debt.toUserId, amount: debt.amount } });
+    assert.equal(res.status, 201);
+    const after = (await api('GET', '/expenses/balances', { token: lead })).body.data;
+    const netBefore = before.balances.find((b) => b.userId === 3).net;
+    const netAfter = after.balances.find((b) => b.userId === 3).net;
+    assert.ok(Math.abs(netAfter - (netBefore + debt.amount)) < 0.001);
+    const stranger = await api('POST', '/expenses/settle', { token: lead, body: { fromUserId: 13, toUserId: 2, amount: 5 } });
+    assert.equal(stranger.status, 400, 'a user who never had a balance in the apartment is still rejected');
+  });
+
   /* ---------------------------------------------------------------- stats */
   group('Statistics');
   await check('apartment dashboard: 6 KPIs, 6 months, 5 categories, payments and listings', async () => {
@@ -539,6 +600,20 @@ try {
     assert.equal((await api('GET', '/stats/apartment')).status, 401);
     assert.equal((await api('GET', '/stats/summary', { token: lead })).status, 404, 'the system-wide summary is gone');
     assert.ok((await api('GET', '/stats/public')).body.data.avgRent > 0);
+  });
+
+  /* ------------------------------------------- database outage (run last) */
+  group('Database outage');
+  await check('B7: optionalAuth passes a database error on instead of reporting an expired session', async () => {
+    const { optionalAuth } = await import('../src/middleware/authMiddleware.js');
+    const { token } = signToken({ id: 2, role: 'lead' });
+    await closeDb(); // simulate a database outage
+    const req = { headers: { authorization: `Bearer ${token}` } };
+    const forwarded = await new Promise((resolve) => {
+      optionalAuth(req, {}, resolve);
+    });
+    assert.equal(forwarded?.status, 503);
+    assert.equal(req.authInvalid, undefined);
   });
 
   console.log(`\n✅ ${passed} checks passed\n`);

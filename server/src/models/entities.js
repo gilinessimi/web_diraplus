@@ -1,18 +1,15 @@
 /**
  * @file Domain entities of DiraPlus: enumerations, field rules and validation helpers.
  *
- * These rules are the single source of truth for the shape of every document.
- * Services (Phase 2) use {@link validateEntity} / {@link assertValidEntity} before
- * calling repositories, and the seed verification uses them as an integrity check.
+ * These rules are the one place that describes the shape of every document.
+ * Services call {@link assertValidEntity} before saving through a repository,
+ * and the tests use {@link validateEntity} to check the demo data.
  */
 
 /* ============================================================ enumerations */
 
 /** Authenticated user roles stored in the `users` collection. */
 export const USER_ROLES = Object.freeze(['lead', 'roommate']);
-
-/** All access levels, including the unauthenticated guest. */
-export const ACCESS_ROLES = Object.freeze(['guest', ...USER_ROLES]);
 
 /** Hebrew display labels for roles. */
 export const ROLE_LABELS = Object.freeze({
@@ -52,8 +49,8 @@ export const APPLICATION_STATUS_LABELS = Object.freeze({
 /* ================================================================== errors */
 
 /**
- * Error thrown when an entity fails validation. Carries HTTP status 400 so the
- * error middleware (Phase 2) can translate it directly into a response.
+ * Error thrown when an entity fails validation. It carries HTTP status 400,
+ * so the error middleware can send it to the client as it is.
  */
 export class EntityValidationError extends Error {
   /**
@@ -75,7 +72,7 @@ export class EntityValidationError extends Error {
 /**
  * @typedef {object} FieldRule
  * @property {string} label - Hebrew field label used in error messages.
- * @property {'string'|'number'|'integer'|'boolean'|'array'|'isoDate'} type
+ * @property {'string'|'number'|'integer'|'array'|'isoDate'} type
  * @property {boolean} [required]
  * @property {boolean} [nullable]
  * @property {readonly unknown[]} [enum]
@@ -203,8 +200,6 @@ function isOfType(value, type) {
       return typeof value === 'number' && Number.isFinite(value);
     case 'integer':
       return Number.isInteger(value);
-    case 'boolean':
-      return typeof value === 'boolean';
     case 'array':
       return Array.isArray(value);
     case 'isoDate':
@@ -218,7 +213,6 @@ const TYPE_LABELS = {
   string: 'טקסט',
   number: 'מספר',
   integer: 'מספר שלם',
-  boolean: 'כן/לא',
   array: 'רשימה',
   isoDate: 'תאריך',
 };

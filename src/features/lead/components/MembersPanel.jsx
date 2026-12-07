@@ -1,9 +1,8 @@
-import { Badge, Button, Card } from '../../../shared/components/ui/index.js';
-import { apiActions } from '../../../app/store/useApiStore.js';
-import { confirmDialog } from '../../../app/store/overlayStore.js';
+import { Badge, Button, Card, EmptyState } from '../../../shared/components/ui/index.js';
 import { usePending } from '../../../app/hooks/usePending.js';
 import { ROLE_LABELS } from '../../../utils/format.js';
 import { ROLE_TONES } from '../../../utils/domainStyles.js';
+import { confirmRemoveMember, confirmTransferLead } from '../utils/leadActions.js';
 
 /**
  * One roommate row with the lead's actions.
@@ -14,32 +13,13 @@ function MemberRow({ member, apartmentId, isSelf }) {
   const removing = usePending(`removeMember:${member.id}`);
   const transferring = usePending(`transferLead:${member.id}`);
 
-  const remove = async () => {
-    const ok = await confirmDialog({
-      title: 'הסרת שותף/ה',
-      message: `להסיר את ${member.name} מהדירה? החשבון שלו/ה יישאר, בלי דירה. ההוצאות שרשם/ה נשארות בחישוב החובות.`,
-      confirmLabel: 'הסרה',
-      tone: 'danger',
-    });
-    if (ok) await apiActions.removeMember(apartmentId, member.id);
-  };
-
-  const transfer = async () => {
-    const ok = await confirmDialog({
-      title: 'העברת תפקיד האחראי',
-      message: `להעביר את תפקיד אחראי/ת הדירה ל${member.name}? את/ה תהפוך/י לשותף/ה רגיל/ה.`,
-      confirmLabel: 'העברה',
-    });
-    if (ok) await apiActions.transferLead(apartmentId, member.id);
-  };
-
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
         <p className="font-medium text-slate-900 dark:text-white">
-          {member.name} {isSelf && <span className="text-xs text-slate-500">(את/ה)</span>}
+          {member.name} {isSelf && <span className="text-xs text-slate-500 dark:text-slate-400">(את/ה)</span>}
         </p>
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <Badge tone={ROLE_TONES[member.role]}>{ROLE_LABELS[member.role]}</Badge>
           <span dir="ltr">@{member.username}</span>
           {member.phone && (
@@ -51,10 +31,10 @@ function MemberRow({ member, apartmentId, isSelf }) {
       </div>
       {!isSelf && (
         <div className="flex gap-2">
-          <Button size="sm" variant="secondary" icon="key" loading={transferring} onClick={transfer}>
+          <Button size="sm" variant="secondary" icon="key" loading={transferring} onClick={() => confirmTransferLead(apartmentId, member)}>
             העברת תפקיד האחראי
           </Button>
-          <Button size="sm" variant="ghost" icon="trash" loading={removing} onClick={remove}>
+          <Button size="sm" variant="ghost" icon="trash" loading={removing} onClick={() => confirmRemoveMember(apartmentId, member)}>
             הסרה מהדירה
           </Button>
         </div>
@@ -71,12 +51,7 @@ function MemberRow({ member, apartmentId, isSelf }) {
  */
 export function MembersPanel({ members, apartment, currentUserId }) {
   if (!members.length || !apartment) {
-    return (
-      <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-        <p className="font-semibold text-slate-700 dark:text-slate-200">אין שותפים להצגה</p>
-        <p className="mt-1">שתפו את קוד ההזמנה כדי שהשותפים יצטרפו לדירה.</p>
-      </div>
-    );
+    return <EmptyState title="אין שותפים להצגה" text="שתפו את קוד ההזמנה כדי שהשותפים יצטרפו לדירה." />;
   }
   return (
     <div className="space-y-3">

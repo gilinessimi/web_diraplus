@@ -1,10 +1,5 @@
 import { Card, Icon } from '../../../shared/components/ui/index.js';
-
-const HIGHLIGHTS = [
-  { icon: 'wallet', text: 'חלוקת הוצאות חכמה וחישוב "מי חייב למי"' },
-  { icon: 'calendar', text: 'יומן דירה משותף עם זיהוי התנגשויות' },
-  { icon: 'search', text: 'לוח חדרים פנויים ומציאת שותפים מחליפים' },
-];
+import { AUTH_HIGHLIGHTS } from '../data/authContent.js';
 
 /**
  * Two-column auth layout: marketing panel (desktop only) + form card.
@@ -21,7 +16,7 @@ export function AuthLayout({ title, subtitle, children }) {
           <p className="mt-3 text-brand-100">כל מה שצריך כדי לחיות יחד בלי ויכוחים על כסף, תורנויות ותיאומים.</p>
         </div>
         <ul className="mt-10 space-y-4">
-          {HIGHLIGHTS.map((item) => (
+          {AUTH_HIGHLIGHTS.map((item) => (
             <li key={item.text} className="flex items-center gap-3">
               <span className="rounded-xl bg-white/15 p-2">
                 <Icon name={item.icon} />

@@ -45,12 +45,11 @@ async function openMongo(uri) {
 }
 
 /**
- * Connects to the database once (subsequent calls reuse the same connection,
- * which also makes it safe for serverless cold starts). Idempotent and concurrency-safe.
- *
+ * Connects to the database. Only the first call really connects; later calls
+ * (also calls made at the same time) reuse the same connection.
  * @param {{ autoSeed?: boolean, forceMemory?: boolean }} [options]
- *   - `autoSeed`: seed demo data when the database is empty (default: `SEED_ON_EMPTY`).
- *   - `forceMemory`: ignore `MONGODB_URI` and use the in-memory database.
+ *   autoSeed - add demo data when the database is empty (default: SEED_ON_EMPTY).
+ *   forceMemory - use the in-memory database even when MONGODB_URI is set (used by tests).
  * @returns {Promise<{ mode: DbMode, seeded: boolean }>}
  */
 export async function connectDb({ autoSeed = env.seedOnEmpty, forceMemory = false } = {}) {
@@ -74,7 +73,7 @@ export async function connectDb({ autoSeed = env.seedOnEmpty, forceMemory = fals
       if (!db) {
         db = new MemoryDb(env.dbName);
         state.mode = 'memory';
-        console.log('[db] using in-memory database (set MONGODB_URI to use MongoDB Atlas)');
+        console.log('[db] using the in-memory database - data is lost when the server stops');
       }
 
       await ensureIndexes(db);
@@ -83,7 +82,7 @@ export async function connectDb({ autoSeed = env.seedOnEmpty, forceMemory = fals
         state.seeded = true;
         console.log('[db] seeded demo data:', summary);
       }
-      // The waitlist status was removed: older registrations on the waitlist become regular registrations.
+      // Fix for old data: the status 'waitlist' no longer exists, so such registrations become 'registered'.
       await db.collection(COLLECTIONS.APPLICATIONS).updateMany({ status: 'waitlist' }, { $set: { status: 'registered' } });
       state.db = db;
     })().catch((error) => {

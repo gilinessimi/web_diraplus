@@ -3,6 +3,7 @@
  * confirmation dialog. Rendered by `AppOverlays.jsx`.
  */
 import { createStore } from './createStore.js';
+import { navigationStore } from './navigationStore.js';
 
 /**
  * @typedef {{ title: string, message?: string, confirmLabel?: string, cancelLabel?: string, tone?: 'danger'|'primary' }} ConfirmOptions
@@ -28,6 +29,15 @@ export function openModal(name, props = {}) {
 export function closeModal() {
   overlayStore.setState({ modal: null });
 }
+
+// A modal belongs to the screen it was opened on: moving to another screen closes it.
+let lastScreen = navigationStore.getState().screen;
+navigationStore.subscribe(() => {
+  const { screen } = navigationStore.getState();
+  if (screen === lastScreen) return;
+  lastScreen = screen;
+  if (overlayStore.getState().modal) closeModal();
+});
 
 /**
  * Asks the user to confirm an action.

@@ -5,6 +5,10 @@
 import { useMemo } from 'react';
 import { useApiStore } from '../../../app/store/useApiStore.js';
 
+/** How many upcoming tasks "My Area" lists. */
+const MAX_TASKS = 8;
+const STATUS_ORDER = { registered: 0, approved: 1 };
+
 const selectSource = (s) => ({
   myApplications: s.myApplications,
   events: s.events,
@@ -25,14 +29,15 @@ export function useMyActivity() {
 
   return useMemo(() => {
     const now = new Date().toISOString();
-    const order = { registered: 0, approved: 1 };
     return {
-      applications: [...myApplications].sort((a, b) => order[a.status] - order[b.status] || b.createdAt.localeCompare(a.createdAt)),
+      // Waiting registrations first; inside each status, newest first.
+      applications: [...myApplications].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.createdAt.localeCompare(a.createdAt)),
       counts: {
         active: myApplications.filter((a) => a.status === 'registered').length,
         approved: myApplications.filter((a) => a.status === 'approved').length,
       },
-      myTasks: events.filter((e) => e.endTime >= now && (e.assignedUserId === user?.id || e.scope === 'viewing')).slice(0, 8),
+      // Events that did not end yet and are mine (assigned to me, or a viewing I registered for).
+      myTasks: events.filter((e) => e.endTime >= now && (e.assignedUserId === user?.id || e.scope === 'viewing')).slice(0, MAX_TASKS),
       myBalance: debtBalances?.balances.find((b) => b.userId === user?.id)?.net ?? null,
       apartment,
       members,

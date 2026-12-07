@@ -6,6 +6,9 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { closeDb, connectDb } from './db/connection.js';
 
+/** If a graceful shutdown takes longer than this, the process is stopped anyway. */
+const SHUTDOWN_TIMEOUT_MS = 10000;
+
 /**
  * Boots the HTTP server.
  * @returns {Promise<import('node:http').Server>}
@@ -23,7 +26,7 @@ async function start() {
       await closeDb();
       process.exit(0);
     });
-    setTimeout(() => process.exit(1), 10000).unref();
+    setTimeout(() => process.exit(1), SHUTDOWN_TIMEOUT_MS).unref();
   };
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));

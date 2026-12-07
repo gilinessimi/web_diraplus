@@ -1,92 +1,82 @@
-import { useCallback, useEffect, useRef } from 'react';
 import { Badge, Button, Icon, Modal } from '../../../shared/components/ui/index.js';
-import { apiActions, useApiStore } from '../../../app/store/useApiStore.js';
-import { confirmDialog, openModal } from '../../../app/store/overlayStore.js';
-import { usePending } from '../../../app/hooks/usePending.js';
-import { confirmCancelApplication } from '../../applications/utils/confirmCancel.js';
-import { useSession } from '../../../app/hooks/useSession.js';
-import { navigate } from '../../../app/store/navigationStore.js';
-import { formatCurrency, formatDate, formatRelative } from '../../../utils/format.js';
+import { openModal } from '../../../app/store/overlayStore.js';
+import { formatRelative } from '../../../utils/format.js';
 import { APPLICATION_STATUS_STYLES, LISTING_STATUS_STYLES } from '../../../utils/domainStyles.js';
+import { confirmCancelApplication } from '../../applications/utils/confirmCancel.js';
+import { useListingDetail } from '../hooks/useListingDetail.js';
+import { confirmApplyToListing } from '../utils/listingActions.js';
+import { ListingFacts } from './ListingFacts.jsx';
+
+/**
+ * The main button in the modal footer (see getListingAction for the rules).
+ * @param {{ action: string|null, listing: object, applying: boolean, cancelling: boolean, onLogin: () => void }} props
+ * @returns {JSX.Element|null}
+ */
+function ListingActionButton({ action, listing, applying, cancelling, onLogin }) {
+  if (action === 'login') {
+    return (
+      <Button icon="login" onClick={onLogin}>
+        התחברו כדי להירשם
+      </Button>
+    );
+  }
+  if (action === 'edit') {
+    return (
+      <Button icon="edit" onClick={() => openModal('listingForm', { listing })}>
+        עריכת מודעה
+      </Button>
+    );
+  }
+  if (action === 'cancel') {
+    return (
+      <Button variant="danger" icon="x" loading={cancelling} onClick={() => confirmCancelApplication({ listingId: listing.id, title: listing.title })}>
+        ביטול הרשמה
+      </Button>
+    );
+  }
+  if (action === 'apply') {
+    return (
+      <Button icon="check" loading={applying} onClick={() => confirmApplyToListing(listing)}>
+        הרשמה לחדר
+      </Button>
+    );
+  }
+  return null;
+}
 
 /**
  * Full listing details. Records a view once per open (POST /api/views) and offers
  * the action that fits the viewer: login, apply, cancel registration, or manage.
+ * The data and the decisions come from useListingDetail.
  * @param {{ listingId: number, onClose: () => void }} props
  * @returns {JSX.Element}
  */
 export default function ListingDetailModal({ listingId, onClose }) {
-  const selectListing = useCallback(
-    (s) => s.listings.find((l) => l.id === listingId) ?? s.managedListings.find((l) => l.id === listingId) ?? null,
-    [listingId],
-  );
-  const listing = useApiStore(selectListing);
-  const { role, user, isAuthenticated } = useSession();
-  const recorded = useRef(false);
-  const applying = usePending('apply');
-  const cancelling = usePending('cancelApplication');
-
-  useEffect(() => {
-    if (recorded.current) return;
-    recorded.current = true;
-    apiActions.recordView(listingId);
-  }, [listingId]);
+  const { listing, notFound, action, ownApartment, isAuthenticated, applying, cancelling, goLogin } = useListingDetail({ listingId, onClose });
 
   if (!listing) {
     return (
-      <Modal open onClose={onClose} title="פרטי חדר">
+      <Modal
+        open
+        onClose={onClose}
+        title="פרטי חדר"
+        footer={
+          notFound && (
+            <Button variant="secondary" onClick={onClose}>
+              סגירה
+            </Button>
+          )
+        }
+      >
         <div className="flex justify-center py-10">
-          <p className="text-sm text-slate-500">טוען...</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{notFound ? 'החדר לא נמצא' : 'טוען...'}</p>
         </div>
       </Modal>
     );
   }
 
   const status = LISTING_STATUS_STYLES[listing.status];
-  const mine = listing.myApplication;
-  const ownApartment = user?.apartmentId === listing.apartmentId;
-
-  const apply = async () => {
-    const ok = await confirmDialog({
-      title: 'הרשמה לחדר',
-      message: `להירשם ל"${listing.title}"? ההרשמה תישלח לאחראי/ת הדירה.`,
-      confirmLabel: 'הרשמה',
-    });
-    if (ok) await apiActions.applyToListing(listingId);
-  };
-
-  const goLogin = () => {
-    onClose();
-    navigate('login');
-  };
-
-  let primaryAction = null;
-  if (!isAuthenticated) {
-    primaryAction = (
-      <Button icon="login" onClick={goLogin}>
-        התחברו כדי להירשם
-      </Button>
-    );
-  } else if (listing.canManage) {
-    primaryAction = (
-      <Button icon="edit" onClick={() => openModal('listingForm', { listing })}>
-        עריכת מודעה
-      </Button>
-    );
-  } else if (mine) {
-    primaryAction =
-      mine.status === 'approved' ? null : (
-        <Button variant="danger" icon="x" loading={cancelling} onClick={() => confirmCancelApplication({ listingId, title: listing.title })}>
-          ביטול הרשמה
-        </Button>
-      );
-  } else if (role === 'roommate' && listing.status === 'open' && !ownApartment) {
-    primaryAction = (
-      <Button icon="check" loading={applying} onClick={apply}>
-        הרשמה לחדר
-      </Button>
-    );
-  }
+  const myApplicationStyle = listing.myApplication ? APPLICATION_STATUS_STYLES[listing.myApplication.status] : null;
 
   return (
     <Modal
@@ -99,7 +89,7 @@ export default function ListingDetailModal({ listingId, onClose }) {
           <Button variant="secondary" onClick={onClose}>
             סגירה
           </Button>
-          {primaryAction}
+          <ListingActionButton action={action} listing={listing} applying={applying} cancelling={cancelling} onLogin={goLogin} />
         </>
       }
     >
@@ -107,23 +97,11 @@ export default function ListingDetailModal({ listingId, onClose }) {
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={status.tone}>{status.label}</Badge>
           <Badge tone="brand">{listing.roomType}</Badge>
-          {mine && <Badge tone={APPLICATION_STATUS_STYLES[mine.status].tone}>ההרשמה שלך: {APPLICATION_STATUS_STYLES[mine.status].label}</Badge>}
+          {myApplicationStyle && <Badge tone={myApplicationStyle.tone}>ההרשמה שלך: {myApplicationStyle.label}</Badge>}
           {ownApartment && <Badge tone="violet">הדירה שלך</Badge>}
         </div>
 
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            ['שכר דירה', `${formatCurrency(listing.monthlyRent)} / חודש`],
-            ['תאריך כניסה', formatDate(listing.moveInDate)],
-            ['מיקום', `${listing.neighborhood}, ${listing.city}`],
-            ['דירה', listing.apartmentName],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
-              <dt className="text-xs text-slate-500 dark:text-slate-400">{label}</dt>
-              <dd className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <ListingFacts listing={listing} />
 
         {listing.description && (
           <section>
@@ -156,7 +134,7 @@ export default function ListingDetailModal({ listingId, onClose }) {
               {listing.contactPhone}
             </a>
           ) : (
-            <span className="text-xs text-slate-500">מספר הטלפון מוצג למשתמשים מחוברים</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">מספר הטלפון מוצג למשתמשים מחוברים</span>
           )}
         </section>
 

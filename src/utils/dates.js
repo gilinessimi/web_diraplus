@@ -53,10 +53,19 @@ export const toMonthKey = (isoOrKey) => (/^\d{4}-\d{2}-\d{2}$/.test(isoOrKey) ? 
 const monthFormatter = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' });
 
 /**
+ * @param {number} year
+ * @param {number} month - 0-based (0 = January).
+ * @returns {string} e.g. "נובמבר 2026"
+ */
+export function formatMonth(year, month) {
+  return monthFormatter.format(new Date(year, month, 1));
+}
+
+/**
  * @param {string} monthKey - "YYYY-MM"
  * @returns {string} e.g. "נובמבר 2026"
  */
 export function formatMonthKey(monthKey) {
   const [year, month] = monthKey.split('-').map(Number);
-  return monthFormatter.format(new Date(year, month - 1, 1));
+  return formatMonth(year, month - 1);
 }

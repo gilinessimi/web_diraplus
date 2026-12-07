@@ -83,11 +83,3 @@ export async function removeByApartmentId(apartmentId) {
   const { deletedCount } = await expenses().deleteMany({ apartmentId });
   return deletedCount;
 }
-
-/**
- * @param {object} [filter={}]
- * @returns {Promise<number>}
- */
-export async function count(filter = {}) {
-  return expenses().countDocuments(filter);
-}

@@ -95,30 +95,3 @@ export async function update(id, changes) {
   if (safe.username) safe.username = String(safe.username).toLowerCase();
   return users().findOneAndUpdate({ id }, { $set: safe }, { returnDocument: 'after', projection: NO_MONGO_ID });
 }
-
-/**
- * Detaches all members from an apartment (used when an apartment is deleted).
- * @param {number} apartmentId
- * @returns {Promise<number>} Number of users updated.
- */
-export async function clearApartment(apartmentId) {
-  const { modifiedCount } = await users().updateMany({ apartmentId }, { $set: { apartmentId: null } });
-  return modifiedCount;
-}
-
-/**
- * @param {number} id
- * @returns {Promise<boolean>}
- */
-export async function remove(id) {
-  const { deletedCount } = await users().deleteOne({ id });
-  return deletedCount > 0;
-}
-
-/**
- * @param {object} [filter={}]
- * @returns {Promise<number>}
- */
-export async function count(filter = {}) {
-  return users().countDocuments(filter);
-}

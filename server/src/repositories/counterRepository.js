@@ -9,7 +9,8 @@ const counters = () => getCollection(COLLECTIONS.COUNTERS);
 
 /**
  * Atomically increments and returns the next value of a sequence.
- * Uses `findOneAndUpdate` + `$inc` + `upsert`, so it is safe under concurrency.
+ * It is a single `findOneAndUpdate` with `$inc` (and `upsert` for a new sequence),
+ * so two requests at the same time never get the same id.
  * @param {string} sequenceName - Usually the collection name, e.g. "listings".
  * @returns {Promise<number>} The new sequence value (starting at 1).
  */
@@ -20,16 +21,6 @@ export async function getNextSequence(sequenceName) {
     { upsert: true, returnDocument: 'after' },
   );
   return counter.seq;
-}
-
-/**
- * Sets a sequence to an explicit value (used by the seeder after bulk inserts).
- * @param {string} sequenceName
- * @param {number} value - The last id that is already in use.
- * @returns {Promise<void>}
- */
-export async function setSequence(sequenceName, value) {
-  await counters().updateOne({ _id: sequenceName }, { $set: { seq: value } }, { upsert: true });
 }
 
 /**

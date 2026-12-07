@@ -7,6 +7,8 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 
 const KEY_LENGTH = 64;
+/** Number of random bytes in each salt. */
+const SALT_BYTES = 16;
 const PREFIX = 'scrypt';
 
 /**
@@ -15,7 +17,7 @@ const PREFIX = 'scrypt';
  * @returns {string} Encoded hash string safe to store in the database.
  */
 export function hashPassword(plainPassword) {
-  const salt = randomBytes(16).toString('hex');
+  const salt = randomBytes(SALT_BYTES).toString('hex');
   const hash = scryptSync(String(plainPassword), salt, KEY_LENGTH).toString('hex');
   return `${PREFIX}$${salt}$${hash}`;
 }
@@ -33,12 +35,4 @@ export function verifyPassword(plainPassword, storedHash) {
   const expected = Buffer.from(hash, 'hex');
   const actual = scryptSync(String(plainPassword), salt, expected.length);
   return expected.length === actual.length && timingSafeEqual(expected, actual);
-}
-
-/**
- * @param {unknown} value
- * @returns {boolean} True when the value is already an encoded hash.
- */
-export function isPasswordHash(value) {
-  return typeof value === 'string' && value.startsWith(`${PREFIX}$`) && value.split('$').length === 3;
 }

@@ -47,8 +47,8 @@ function buildSession(user) {
 
 /**
  * Verifies credentials and issues a token.
- * The same generic error is returned for an unknown user and a wrong password
- * to avoid revealing which usernames exist.
+ * An unknown username and a wrong password get the same error message,
+ * so the login form does not tell which one was wrong.
  * @param {{ username?: string, password?: string }} credentials
  * @returns {Promise<{ token: string, expiresAt: string, user: object }>}
  */
@@ -101,7 +101,7 @@ export async function registerApartment(input = {}) {
   const data = pickEntityFields('user', input, { omit: ['role', 'apartmentId'] });
   if (data.username) data.username = data.username.toLowerCase();
   data.role = 'lead';
-  data.apartmentId = 1; // placeholder so validation passes; replaced with the real id below
+  data.apartmentId = null; // the apartment does not exist yet; its id is set below
   assertValidEntity('user', data);
   if (await userRepository.findByUsername(data.username)) throw AppError.conflict('שם המשתמש כבר תפוס');
 

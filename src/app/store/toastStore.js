@@ -39,7 +39,12 @@ export function showToast({ type = 'info', message, duration }) {
   const toastItem = { id, type, message, duration: duration ?? DEFAULT_DURATION[type] };
   toastStore.setState((s) => {
     const toasts = [...s.toasts, toastItem];
-    toasts.slice(0, Math.max(toasts.length - MAX_TOASTS, 0)).forEach((t) => clearTimeout(timers.get(t.id)));
+    // Only the newest MAX_TOASTS stay on screen. Stop the timers of the old ones we drop.
+    const droppedCount = toasts.length - MAX_TOASTS;
+    for (let i = 0; i < droppedCount; i += 1) {
+      clearTimeout(timers.get(toasts[i].id));
+      timers.delete(toasts[i].id);
+    }
     return { toasts: toasts.slice(-MAX_TOASTS) };
   });
   if (toastItem.duration > 0) timers.set(id, setTimeout(() => dismissToast(id), toastItem.duration));

@@ -32,5 +32,19 @@ export const LISTING_STATUS_STYLES = Object.freeze({
   filled: { label: 'אויש', tone: 'slate' },
 });
 
+/** Listing status choices for the listing form (same labels as above). */
+export const LISTING_STATUS_OPTIONS = Object.freeze([
+  { value: 'open', label: `${LISTING_STATUS_STYLES.open.label} - מקבל הרשמות` },
+  { value: 'filled', label: LISTING_STATUS_STYLES.filled.label },
+]);
+
+/** Event types with special rules in the calendar form. */
+export const EVENT_TYPES = Object.freeze({
+  /** A room viewing: lead only, must be linked to an open listing. */
+  VIEWING: 'ביקור שוכר',
+  /** A bill reminder: does not use the shared space, so it never conflicts. */
+  BILL: 'תשלום חשבון',
+});
+
 /** Role -> Badge tone. */
 export const ROLE_TONES = Object.freeze({ lead: 'amber', roommate: 'brand' });

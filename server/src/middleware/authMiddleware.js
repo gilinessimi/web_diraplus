@@ -29,13 +29,21 @@ async function resolveActor(req) {
 }
 
 /**
+ * For public endpoints: a valid token attaches `req.user`, no token means a guest.
+ * A bad or expired token (401) also continues as a guest, and `req.authInvalid`
+ * tells the client that its session has expired. Any other error (for example
+ * the database is down) is passed on to the error middleware, so the user is
+ * not logged out because of a temporary server problem.
  * @type {import('express').RequestHandler}
  */
 export async function optionalAuth(req, res, next) {
   try {
     req.user = await resolveActor(req);
-  } catch {
-    // An invalid/expired token on a public endpoint degrades to guest access.
+  } catch (error) {
+    if (error.status !== 401) {
+      next(error);
+      return;
+    }
     req.user = null;
     req.authInvalid = true;
   }
@@ -43,6 +51,7 @@ export async function optionalAuth(req, res, next) {
 }
 
 /**
+ * For private endpoints: rejects the request with 401 unless a valid token is sent.
  * @type {import('express').RequestHandler}
  */
 export async function requireAuth(req, res, next) {

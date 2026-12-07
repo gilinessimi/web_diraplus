@@ -112,20 +112,3 @@ export async function removeByListingId(listingId) {
   const { deletedCount } = await applications().deleteMany({ listingId });
   return deletedCount;
 }
-
-/**
- * @param {number} userId
- * @returns {Promise<number>}
- */
-export async function removeByUserId(userId) {
-  const { deletedCount } = await applications().deleteMany({ userId });
-  return deletedCount;
-}
-
-/**
- * @param {object} [filter={}]
- * @returns {Promise<number>}
- */
-export async function count(filter = {}) {
-  return applications().countDocuments(filter);
-}

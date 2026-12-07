@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Button, Icon } from '../shared/components/ui/index.js';
+import { Button, EmptyState, Icon } from '../shared/components/ui/index.js';
 import { useNavigation } from './hooks/useNavigation.js';
 import { useApiStore } from './store/useApiStore.js';
 import { useRouteGuard } from './hooks/useRouteGuard.js';
@@ -64,20 +64,16 @@ export function ScreenSwitcher() {
   if (decision === 'redirect') return <PageLoader label="מעביר..." />;
   if (decision === 'not-found') {
     return (
-      <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-        <p className="font-semibold text-slate-700 dark:text-slate-200">העמוד לא נמצא</p>
-        <p className="mt-1">ייתכן שהקישור שגוי או שהעמוד הוסר.</p>
-        <div className="mt-4"><Button onClick={() => navigate('home')}>חזרה לדף הבית</Button></div>
-      </div>
+      <EmptyState title="העמוד לא נמצא" text="ייתכן שהקישור שגוי או שהעמוד הוסר.">
+        <Button onClick={() => navigate('home')}>חזרה לדף הבית</Button>
+      </EmptyState>
     );
   }
   if (decision === 'denied') {
     return (
-      <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
-        <p className="font-semibold text-slate-700 dark:text-slate-200">אין לך הרשאה לצפות בעמוד זה</p>
-        <p className="mt-1">העמוד זמין רק לבעלי תפקיד מתאים במערכת.</p>
-        <div className="mt-4"><Button onClick={() => navigate('home')}>חזרה לדף הבית</Button></div>
-      </div>
+      <EmptyState title="אין לך הרשאה לצפות בעמוד זה" text="העמוד זמין רק לבעלי תפקיד מתאים במערכת.">
+        <Button onClick={() => navigate('home')}>חזרה לדף הבית</Button>
+      </EmptyState>
     );
   }
   if (!loadedOnce && !STATIC_SCREENS.has(screen)) {

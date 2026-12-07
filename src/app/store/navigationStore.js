@@ -19,6 +19,7 @@ export function parseHash(hash) {
 }
 
 const currentHash = () => globalThis.location?.hash ?? '';
+const AUTH_SCREENS = ['login', 'register'];
 
 export const navigationStore = createStore({ ...parseHash(currentHash()), redirectAfterLogin: null });
 
@@ -35,11 +36,16 @@ if (typeof globalThis.addEventListener === 'function') {
  * @param {string|number|null} [param]
  */
 export function navigate(screen, param = null) {
-  const hash = `#/${screen}${param !== null && param !== undefined ? `/${encodeURIComponent(param)}` : ''}`;
+  const hasParam = param !== null && param !== undefined;
+  let hash = `#/${screen}`;
+  if (hasParam) hash += `/${encodeURIComponent(param)}`;
+
   if (globalThis.location && globalThis.location.hash !== hash) {
+    // Changing the hash fires 'hashchange', and the listener above updates the store.
     globalThis.location.hash = hash;
   } else {
-    navigationStore.setState({ screen, param: param === null || param === undefined ? null : String(param) });
+    // Same hash (or no browser, e.g. in tests): update the store ourselves.
+    navigationStore.setState({ screen, param: hasParam ? String(param) : null });
   }
 }
 
@@ -57,5 +63,9 @@ export function setRedirectAfterLogin(route) {
 export function navigateAfterLogin() {
   const target = navigationStore.getState().redirectAfterLogin;
   navigationStore.setState({ redirectAfterLogin: null });
-  navigate(target?.screen && !['login', 'register'].includes(target.screen) ? target.screen : 'home', target?.param ?? null);
+
+  // Going back to the login / register screen makes no sense after logging in.
+  const canReturn = target?.screen && !AUTH_SCREENS.includes(target.screen);
+  if (canReturn) navigate(target.screen, target.param ?? null);
+  else navigate('home');
 }

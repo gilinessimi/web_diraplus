@@ -2,7 +2,6 @@
  * @file Apartments controller.
  */
 import * as apartmentService from '../services/apartmentService.js';
-import { cascadeDeleteListing } from '../services/listingService.js';
 import { asyncHandler, sendData } from '../utils/asyncHandler.js';
 import { parseId } from '../utils/AppError.js';
 
@@ -45,7 +44,7 @@ export const update = asyncHandler(async (req, res) => {
  * DELETE /api/apartments/:id (lead of the apartment) - full cascade
  */
 export const remove = asyncHandler(async (req, res) => {
-  sendData(res, await apartmentService.deleteApartment(req.user, parseId(req.params.id), cascadeDeleteListing));
+  sendData(res, await apartmentService.deleteApartment(req.user, parseId(req.params.id)));
 });
 
 /**

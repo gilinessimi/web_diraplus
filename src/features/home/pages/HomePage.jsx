@@ -5,14 +5,13 @@ import { useNavigation } from '../../../app/hooks/useNavigation.js';
 import { useSession } from '../../../app/hooks/useSession.js';
 import { formatCurrency, formatDateTime } from '../../../utils/format.js';
 import { EVENT_TYPE_STYLES } from '../../../utils/domainStyles.js';
+import { balanceHint } from '../../../utils/balance.js';
 import { ListingCard } from '../../listings/components/ListingCard.jsx';
+import { HOME_FEATURES } from '../data/homeFeatures.js';
 import { useHomeData } from '../hooks/useHomeData.js';
 
-const FEATURES = [
-  { icon: 'wallet', title: 'חלוקת הוצאות חכמה', text: 'אלגוריתם פישוט חובות מחשב את מספר ההעברות המינימלי בין השותפים.' },
-  { icon: 'calendar', title: 'יומן דירה משותף', text: 'תורנויות, תשלומים ואירוחים - עם זיהוי אוטומטי של התנגשויות זמנים.' },
-  { icon: 'search', title: 'לוח חדרים פנויים', text: 'מצאו שותף/ה מחליף/ה או חדר חדש, עם חיפוש וסינון מתקדם.' },
-];
+/** Longer balance texts for the home page card. */
+const HOME_BALANCE_HINTS = { positive: 'מגיע לך מהשותפים', negative: 'את/ה חייב/ת לשותפים', zero: 'החשבון מאוזן' };
 
 /**
  * Role-specific "at a glance" strip for logged-in users.
@@ -36,7 +35,7 @@ function MemberSummary() {
               {myBalance >= 0 ? '+' : '−'}
               {formatCurrency(Math.abs(myBalance))}
             </p>
-            <p className="text-xs text-slate-500">{myBalance > 0 ? 'מגיע לך מהשותפים' : myBalance < 0 ? 'את/ה חייב/ת לשותפים' : 'החשבון מאוזן'}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{balanceHint(myBalance, HOME_BALANCE_HINTS)}</p>
             <Button className="mt-3" size="sm" variant="secondary" onClick={() => navigate('expenses')}>
               מי חייב למי
             </Button>
@@ -56,15 +55,15 @@ function MemberSummary() {
               <li key={event.id} className="flex items-center gap-3 text-sm">
                 <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${EVENT_TYPE_STYLES[event.type]?.dot}`} aria-hidden="true" />
                 <span className="flex-1 truncate text-slate-800 dark:text-slate-100">{event.title}</span>
-                <span className="shrink-0 text-xs text-slate-500">{formatDateTime(event.startsAt)}</span>
+                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{formatDateTime(event.startsAt)}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-sm text-slate-500">אין אירועים קרובים</p>
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">אין אירועים קרובים</p>
         )}
         {activeApplications > 0 && (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
             יש לך {activeApplications} הרשמות פעילות לחדרים ·{' '}
             <button type="button" className="font-medium text-brand-600 hover:underline dark:text-brand-400" onClick={() => navigate('activity')}>
               לאזור שלי
@@ -146,13 +145,13 @@ export default function HomePage() {
 
       {!isAuthenticated && (
         <section className="grid gap-4 md:grid-cols-3">
-          {FEATURES.map((f) => (
-            <Card key={f.title} className="p-6">
+          {HOME_FEATURES.map((feature) => (
+            <Card key={feature.title} className="p-6">
               <span className="inline-flex rounded-xl bg-brand-50 p-2.5 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300">
-                <Icon name={f.icon} />
+                <Icon name={feature.icon} />
               </span>
-              <h3 className="mt-3 font-bold text-slate-900 dark:text-white">{f.title}</h3>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{f.text}</p>
+              <h3 className="mt-3 font-bold text-slate-900 dark:text-white">{feature.title}</h3>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{feature.text}</p>
             </Card>
           ))}
         </section>

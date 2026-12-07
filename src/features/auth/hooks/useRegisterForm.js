@@ -17,12 +17,23 @@ const APARTMENT_FIELDS = { name: 'aptName', city: 'city', address: 'address', to
  * @returns {Record<string, string>}
  */
 function fieldErrorsFromServer(error, mode) {
+  // "Username already taken" -> show it under the username field.
   if (error.status === 409 && /שם המשתמש/.test(error.message)) return { username: error.message };
+
+  // Validation errors arrive as a list: [{ field: 'city', message: '...' }, ...].
   if (error.code === 'VALIDATION_ERROR' && Array.isArray(error.details)) {
-    // In apartment mode the server validates the user first; apartment details come back with apartment field names.
+    // In apartment mode the apartment's "name" field is called "aptName" in our form,
+    // so apartment errors are renamed with APARTMENT_FIELDS before turning the list into { field: message }.
     const isApartmentError = mode === 'apartment' && error.details.some((d) => ['city', 'address', 'totalRent', 'maxRoommates'].includes(d.field));
-    return Object.fromEntries(error.details.map((d) => [isApartmentError ? APARTMENT_FIELDS[d.field] ?? d.field : d.field, d.message]));
+    const fieldErrors = {};
+    for (const detail of error.details) {
+      let field = detail.field;
+      if (isApartmentError && APARTMENT_FIELDS[field]) field = APARTMENT_FIELDS[field];
+      fieldErrors[field] = detail.message;
+    }
+    return fieldErrors;
   }
+  // Wrong invite code, or the apartment is full -> show it under the invite code field.
   if (/קוד ההזמנה|מלאה/.test(error.message)) return { inviteCode: error.message };
   return {};
 }

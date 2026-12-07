@@ -8,13 +8,13 @@ import { confirmDialog } from '../../../app/store/overlayStore.js';
 /**
  * Asks for confirmation, then cancels the registration - by application id
  * (My Area, lead panel) or by listing id (listing details).
- * @param {{ applicationId?: number, listingId?: number, title: string, byManager?: boolean }} options
+ * @param {{ applicationId?: number, listingId?: number, title: string, byLead?: boolean }} options
  * @returns {Promise<boolean>} True when the registration was cancelled.
  */
-export async function confirmCancelApplication({ applicationId, listingId, title, byManager = false }) {
+export async function confirmCancelApplication({ applicationId, listingId, title, byLead = false }) {
   const ok = await confirmDialog({
     title: 'ביטול הרשמה',
-    message: byManager ? `לבטל את ההרשמה של המועמד/ת ל"${title}"?` : `לבטל את ההרשמה ל"${title}"?`,
+    message: byLead ? `לבטל את ההרשמה של המועמד/ת ל"${title}"?` : `לבטל את ההרשמה ל"${title}"?`,
     confirmLabel: 'ביטול ההרשמה',
     cancelLabel: 'חזרה',
     tone: 'danger',

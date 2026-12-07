@@ -27,6 +27,8 @@ export function AppOverlays() {
     <>
       {ActiveModal && (
         <Suspense fallback={null}>
+          {/* A new key = a new component. Opening the same modal with other props
+              (e.g. another expense) starts it again with a fresh, empty form state. */}
           <ActiveModal key={`${modal.name}:${JSON.stringify(modal.props)}`} {...modal.props} onClose={closeModal} />
         </Suspense>
       )}

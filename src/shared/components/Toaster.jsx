@@ -18,15 +18,15 @@ export function Toaster() {
   const { toasts, dismiss } = useToast();
   return (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4 sm:items-start sm:ps-6">
-      {toasts.map((t) => (
+      {toasts.map((item) => (
         <div
-          key={t.id}
-          role={t.type === 'error' ? 'alert' : 'status'}
-          className={cn('pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg', STYLES[t.type].className)}
+          key={item.id}
+          role={item.type === 'error' ? 'alert' : 'status'}
+          className={cn('pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg', STYLES[item.type].className)}
         >
-          <Icon name={STYLES[t.type].icon} className="mt-0.5 h-5 w-5 shrink-0" />
-          <p className="flex-1 font-medium">{t.message}</p>
-          <button type="button" onClick={() => dismiss(t.id)} className="opacity-60 hover:opacity-100" aria-label="סגירת הודעה">
+          <Icon name={STYLES[item.type].icon} className="mt-0.5 h-5 w-5 shrink-0" />
+          <p className="flex-1 font-medium">{item.message}</p>
+          <button type="button" onClick={() => dismiss(item.id)} className="opacity-60 hover:opacity-100" aria-label="סגירת הודעה">
             <Icon name="x" className="h-4 w-4" />
           </button>
         </div>

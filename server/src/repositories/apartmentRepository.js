@@ -9,13 +9,11 @@ import { NO_MONGO_ID, nowIso, sanitizeChanges } from './repositoryUtils.js';
 const apartments = () => getCollection(COLLECTIONS.APARTMENTS);
 
 /**
- * Lists apartments, optionally filtered by city.
- * @param {{ city?: string }} [filter]
+ * Lists all apartments.
  * @returns {Promise<object[]>} Apartments sorted by id.
  */
-export async function findAll({ city } = {}) {
-  const query = city ? { city } : {};
-  return apartments().find(query, { projection: NO_MONGO_ID }).sort({ id: 1 }).toArray();
+export async function findAll() {
+  return apartments().find({}, { projection: NO_MONGO_ID }).sort({ id: 1 }).toArray();
 }
 
 /**
@@ -73,11 +71,4 @@ export async function update(id, changes) {
 export async function remove(id) {
   const { deletedCount } = await apartments().deleteOne({ id });
   return deletedCount > 0;
-}
-
-/**
- * @returns {Promise<number>}
- */
-export async function count() {
-  return apartments().countDocuments({});
 }

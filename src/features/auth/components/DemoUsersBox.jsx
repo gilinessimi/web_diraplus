@@ -1,12 +1,11 @@
 import { useId, useState } from 'react';
 import { Badge, Button, Icon } from '../../../shared/components/ui/index.js';
+import { ROLE_TONES } from '../../../utils/domainStyles.js';
 import { cn } from '../../../utils/cn.js';
 import { DEMO_USERS } from '../data/demoUsers.js';
 
-const TONES = { lead: 'amber', roommate: 'brand' };
-
 /**
- * Expandable "Demo users" box with quick-fill / quick-login buttons.
+ * Expandable demo users box with quick-fill / quick-login buttons.
  * @param {{
  *   onFill?: (demo: { username: string, password: string }) => void,
  *   onQuickLogin?: (demo: { username: string, password: string }) => void,
@@ -29,7 +28,7 @@ export function DemoUsersBox({ onFill, onQuickLogin, disabled = false, defaultOp
       >
         <span className="flex items-center gap-2">
           <Icon name="sparkles" className="h-4 w-4" />
-          משתמשי Demo (לחץ לפתוח)
+          משתמשי הדגמה (לחצו לפתיחה)
         </span>
         <Icon name="chevronDown" className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
       </button>
@@ -40,7 +39,7 @@ export function DemoUsersBox({ onFill, onQuickLogin, disabled = false, defaultOp
             <div key={demo.username} className="rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Badge tone={TONES[demo.role]}>{demo.title}</Badge>
+                  <Badge tone={ROLE_TONES[demo.role]}>{demo.title}</Badge>
                   <code dir="ltr" className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                     {demo.username} / {demo.password}
                   </code>

@@ -8,14 +8,14 @@ import { optionalAuth, requireAuth } from '../middleware/authMiddleware.js';
 import { requireRoles } from '../middleware/roleMiddleware.js';
 
 const router = Router();
-const manager = [requireAuth, requireRoles('lead')];
+const leadOnly = [requireAuth, requireRoles('lead')];
 
 router.get('/', optionalAuth, listingController.list);
-router.get('/managed', ...manager, listingController.listManaged);
+router.get('/managed', ...leadOnly, listingController.listManaged);
 router.get('/:id', optionalAuth, listingController.getById);
-router.get('/:id/applications', ...manager, listingController.listApplications);
-router.post('/', ...manager, listingController.create);
-router.put('/:id', ...manager, listingController.update);
-router.delete('/:id', ...manager, listingController.remove);
+router.get('/:id/applications', ...leadOnly, listingController.listApplications);
+router.post('/', ...leadOnly, listingController.create);
+router.put('/:id', ...leadOnly, listingController.update);
+router.delete('/:id', ...leadOnly, listingController.remove);
 
 export default router;

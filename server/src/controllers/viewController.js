@@ -6,10 +6,12 @@ import { asyncHandler, sendData } from '../utils/asyncHandler.js';
 import { parseId } from '../utils/AppError.js';
 
 /**
- * POST /api/views - body: { listingId } (optional auth)
+ * POST /api/views - body: { listingId } (optional auth).
+ * 201 when a new view was saved, 200 when it was not counted (duplicate or the apartment's lead).
  */
 export const record = asyncHandler(async (req, res) => {
-  sendData(res, await viewService.recordView(req.user, parseId(req.body?.listingId, 'מזהה מודעה')), 201);
+  const result = await viewService.recordView(req.user, parseId(req.body?.listingId, 'מזהה מודעה'));
+  sendData(res, result, result.recorded ? 201 : 200);
 });
 
 /**

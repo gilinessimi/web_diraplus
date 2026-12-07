@@ -35,10 +35,10 @@ export async function countByListings(listingIds) {
   const docs = await views()
     .find({ listingId: { $in: listingIds } }, { projection: { _id: 0, listingId: 1 } })
     .toArray();
-  return docs.reduce((acc, { listingId }) => {
-    acc[listingId] = (acc[listingId] || 0) + 1;
-    return acc;
-  }, Object.fromEntries(listingIds.map((id) => [id, 0])));
+  const counts = {};
+  for (const id of listingIds) counts[id] = 0;
+  for (const doc of docs) counts[doc.listingId] += 1;
+  return counts;
 }
 
 /**
@@ -60,12 +60,4 @@ export async function findAll({ since, listingId } = {}) {
 export async function removeByListingId(listingId) {
   const { deletedCount } = await views().deleteMany({ listingId });
   return deletedCount;
-}
-
-/**
- * @param {object} [filter={}]
- * @returns {Promise<number>}
- */
-export async function count(filter = {}) {
-  return views().countDocuments(filter);
 }

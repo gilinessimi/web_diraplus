@@ -11,6 +11,9 @@ const CITY_GRADIENTS = {
   'חיפה': 'from-sky-500 to-cyan-600',
 };
 
+/** How many amenity badges a card shows; the rest become "+N". */
+const MAX_AMENITY_BADGES = 3;
+
 /**
  * Marketplace room card.
  * @param {{ listing: object, onOpen: (id: number) => void }} props
@@ -19,7 +22,7 @@ const CITY_GRADIENTS = {
 function ListingCardComponent({ listing, onOpen }) {
   const status = LISTING_STATUS_STYLES[listing.status];
   const mine = listing.myApplication ? APPLICATION_STATUS_STYLES[listing.myApplication.status] : null;
-  const extraAmenities = listing.amenities.length - 3;
+  const extraAmenities = listing.amenities.length - MAX_AMENITY_BADGES;
 
   return (
     <Card as="article" className="group flex flex-col overflow-hidden transition-shadow hover:shadow-md">
@@ -44,7 +47,7 @@ function ListingCardComponent({ listing, onOpen }) {
           </p>
 
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {listing.amenities.slice(0, 3).map((amenity) => (
+            {listing.amenities.slice(0, MAX_AMENITY_BADGES).map((amenity) => (
               <Badge key={amenity}>{amenity}</Badge>
             ))}
             {extraAmenities > 0 && <Badge>+{extraAmenities}</Badge>}
@@ -53,7 +56,7 @@ function ListingCardComponent({ listing, onOpen }) {
           <div className="mt-auto flex items-end justify-between pt-4">
             <p className="text-xl font-extrabold text-slate-900 dark:text-white">
               {formatCurrency(listing.monthlyRent)}
-              <span className="text-xs font-normal text-slate-500"> / חודש</span>
+              <span className="text-xs font-normal text-slate-500 dark:text-slate-400"> / חודש</span>
             </p>
             <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
               <span className="flex items-center gap-1" title="צפיות">

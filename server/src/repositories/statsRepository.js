@@ -1,9 +1,9 @@
 /**
  * @file Read-only analytics queries across collections.
- * Returns raw counts and lightweight projections; grouping by month/category
- * and KPI calculation is business logic and lives in `statsService` (Phase 2).
- * Queries are portable (countDocuments + projected find) so they work identically
- * on MongoDB Atlas and on the in-memory fallback.
+ * Returns raw counts and a few fields of each document. Grouping by month or
+ * category and calculating the KPIs is business logic, so it lives in `statsService`.
+ * Only countDocuments and find are used, so the queries work the same on
+ * MongoDB Atlas and on the in-memory database.
  */
 import { getCollection } from '../db/connection.js';
 import { COLLECTIONS } from '../models/collections.js';

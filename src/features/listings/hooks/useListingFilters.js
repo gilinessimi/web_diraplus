@@ -5,6 +5,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useDebouncedValue } from '../../../app/hooks/useDebouncedValue.js';
 
+/** Wait this long after the last key press before filtering. */
+const SEARCH_DEBOUNCE_MS = 200;
+
 export const SORT_OPTIONS = [
   { value: 'newest', label: 'החדשות ביותר' },
   { value: 'priceAsc', label: 'מחיר: מהנמוך לגבוה' },
@@ -61,12 +64,16 @@ export { INITIAL as INITIAL_LISTING_FILTERS };
  */
 export function useListingFilters(listings) {
   const [filters, setFilters] = useState(INITIAL);
-  const search = useDebouncedValue(filters.search, 200);
+  const search = useDebouncedValue(filters.search, SEARCH_DEBOUNCE_MS);
 
   const cities = useMemo(() => [...new Set(listings.map((l) => l.city))].sort((a, b) => a.localeCompare(b, 'he')), [listings]);
   const filtered = useMemo(() => filterListings(listings, { ...filters, search }), [listings, search, filters]);
 
-  const activeCount = (filters.city ? 1 : 0) + (filters.minPrice !== '' || filters.maxPrice !== '' ? 1 : 0) + (filters.includeFilled ? 1 : 0);
+  // How many filters are on (shown on the "clear filters" button). Search and sort are not counted.
+  let activeCount = 0;
+  if (filters.city) activeCount += 1;
+  if (filters.minPrice !== '' || filters.maxPrice !== '') activeCount += 1;
+  if (filters.includeFilled) activeCount += 1;
 
   const setFilter = useCallback((key, value) => setFilters((prev) => ({ ...prev, [key]: value })), []);
   const reset = useCallback(() => setFilters(INITIAL), []);

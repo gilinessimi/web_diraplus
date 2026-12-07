@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Card, Icon, TextField } from '../../../shared/components/ui/index.js';
 import { apiActions } from '../../../app/store/useApiStore.js';
 import { usePending } from '../../../app/hooks/usePending.js';
+import { INVITE_CODE_MIN_LENGTH } from '../../../utils/validators.js';
 
 /**
  * Lets a roommate without an apartment join one using an invite code.
@@ -10,10 +11,11 @@ import { usePending } from '../../../app/hooks/usePending.js';
 export function JoinApartmentCard() {
   const [code, setCode] = useState('');
   const pending = usePending('joinApartment');
+  const codeLooksValid = code.trim().length >= INVITE_CODE_MIN_LENGTH;
 
   const submit = async (event) => {
     event.preventDefault();
-    if (code.trim().length >= 4) await apiActions.joinApartment(code.trim());
+    if (codeLooksValid) await apiActions.joinApartment(code.trim());
   };
 
   return (
@@ -36,7 +38,7 @@ export function JoinApartmentCard() {
               onChange={(e) => setCode(e.target.value.toUpperCase())}
               className="flex-1"
             />
-            <Button type="submit" loading={pending} disabled={code.trim().length < 4}>
+            <Button type="submit" loading={pending} disabled={!codeLooksValid}>
               הצטרפות לדירה
             </Button>
           </form>
