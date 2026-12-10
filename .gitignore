@@ -5,3 +5,10 @@ dist/
 *.log
 .DS_Store
 coverage/
+
+# Local tooling and Word lock files
+.claude/
+~$*
+
+# Internal working documents (kept local)
+DiraPlus_Audit_Report.md

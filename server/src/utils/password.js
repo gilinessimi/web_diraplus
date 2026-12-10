@@ -1,6 +1,6 @@
 /**
  * @file Password hashing utilities based on Node's built-in `crypto.scrypt`
- * (no native dependencies, so it deploys cleanly to Render).
+ * (no native dependencies, so it deploys cleanly to serverless hosts).
  *
  * Stored format: `scrypt$<saltHex>$<hashHex>`
  */

@@ -67,5 +67,5 @@ export const env = Object.freeze({
 });
 
 if (env.isProduction && !process.env.TOKEN_SECRET) {
-  console.warn('[config] WARNING: TOKEN_SECRET is not set - using the insecure development secret. Set it in the Render dashboard!');
+  console.warn('[config] WARNING: TOKEN_SECRET is not set - using the insecure development secret. Set it in the Vercel project environment variables!');
 }

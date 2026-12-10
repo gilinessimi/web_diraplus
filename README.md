@@ -4,7 +4,7 @@
 
 Roommates register their apartment themselves: whoever registers it becomes the apartment **lead** and gets an invite code; every other roommate signs up with their own username and password plus that code. There is no system-administrator account.
 
-**Live site:** https://dirapluss.vercel.app · **API:** https://diraplus-api.onrender.com/api/health
+**Live site:** https://dirapluss.vercel.app · **API:** https://dirapluss.vercel.app/api/health
 
 Final project · *Advanced Web Technologies (61776)*
 
@@ -13,7 +13,7 @@ Final project · *Advanced Web Technologies (61776)*
 | **Frontend** | React 18 · Vite 6 · Tailwind CSS 3 · Recharts (repository root: `src/`, `index.html`) |
 | **Server** | Node.js ≥ 20.12 · Express 4 · MongoDB native driver 6 (`server/`, plus `api/index.js` for Vercel) |
 | **Database** | MongoDB Atlas - or a built-in in-memory database when `MONGODB_URI` is not set |
-| **Deployment** | Site → Vercel · API → Render (or Vercel via `api/index.js`) · DB → MongoDB Atlas |
+| **Deployment** | Site + API → Vercel (API via `api/index.js`) · DB → MongoDB Atlas |
 
 ---
 
@@ -22,7 +22,7 @@ Final project · *Advanced Web Technologies (61776)*
 2. [Demo users](#2-demo-users)
 3. [Project structure](#3-project-structure)
 4. [Environment variables](#4-environment-variables)
-5. [Deployment: Atlas + Render + Vercel](#5-deployment-mongodb-atlas--render--vercel)
+5. [Deployment: Atlas + Vercel](#5-deployment-mongodb-atlas--vercel)
 6. [Verification & scripts](#6-verification--scripts)
 7. [Architecture in one minute](#7-architecture-in-one-minute)
 8. [Troubleshooting](#8-troubleshooting)
@@ -98,18 +98,17 @@ DiraPlus/
 │   │   ├── middleware/           connectDb, auth (Bearer), roles, errors, logger
 │   │   └── seed/                 demo data + seeder
 │   └── scripts/                  checkSyntax.js, verifyPhase1.js, verifyPhase2.js
-├── render.yaml                   Render blueprint for the API
 ├── DiraPlus_Submission_Book.pdf  Hebrew project book (requirements, diagrams, maintainer & user guide) + .docx
 └── README.md
 ```
 
 ## 4. Environment variables
 
-### Server (`server/.env` locally · Render dashboard in production)
+### Server (`server/.env` locally · Vercel dashboard in production)
 
 | Variable | Default | Description |
 |---|---|---|
-| `PORT` | `4000` | HTTP port (Render sets this automatically) |
+| `PORT` | `4000` | HTTP port for the local server (not used on Vercel) |
 | `MONGODB_URI` | *(empty)* | Atlas connection string. Empty → in-memory database |
 | `MONGODB_DB_NAME` | `diraplus` | Database name |
 | `TOKEN_SECRET` | dev secret | **Must be set in production.** HMAC key for signing Bearer tokens |
@@ -123,51 +122,31 @@ DiraPlus/
 
 | Variable | Example | Description |
 |---|---|---|
-| `VITE_API_BASE_URL` | `https://diraplus-api.onrender.com` | API origin when the API runs on a separate host (Render). Leave empty locally (Vite proxy) or when the API runs on the same Vercel project (`api/index.js`). `/api` is added automatically |
+| `VITE_API_BASE_URL` | *(empty)* | Leave empty: locally the Vite proxy forwards `/api`, and on Vercel the site calls its own `/api` (`api/index.js`). Set it only if the API runs on a separate host; `/api` is added automatically |
 
 Templates: [`server/.env.example`](server/.env.example) and [`.env.example`](.env.example).
 
-## 5. Deployment: MongoDB Atlas → Render → Vercel
+## 5. Deployment: MongoDB Atlas → Vercel
 
-Deploy in this order: the API needs the database, and the site needs the API URL.
+The site and the API are deployed together as one Vercel project: Vite builds the site, and [`api/index.js`](api/index.js) exports the same Express app as a serverless function. [`vercel.json`](vercel.json) sends every `/api/*` request to it, so the site calls its own `/api`.
 
 ### 5.1 MongoDB Atlas
 1. Create a free **M0** cluster at https://cloud.mongodb.com.
 2. **Database Access** → add a user with *Read and write to any database*.
-3. **Network Access** → add `0.0.0.0/0`. Render's free tier has no fixed outbound IPs.
+3. **Network Access** → add `0.0.0.0/0`. Vercel functions have no fixed outbound IPs.
 4. **Connect → Drivers** → copy the URI, e.g. `mongodb+srv://USER:PASS@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority`.
    - URL-encode special characters in the password (`@` → `%40`).
 
 The collections, indexes and schema validators are created automatically on first start. Demo data is seeded when the database is empty.
 
-### 5.2 Render (API)
-**Option A - Blueprint (recommended):** push the repo to GitHub, then go to Render → **New → Blueprint** and select the repo. [`render.yaml`](render.yaml) configures everything. When prompted, fill in:
-- `MONGODB_URI`: your Atlas URI;
-- `CLIENT_ORIGIN`: your Vercel URL. Put a placeholder for now and update it after step 5.3.
-
-**Option B - Manual:** **New → Web Service** with these settings:
-
-| Setting | Value |
-|---|---|
-| Root Directory | `server` |
-| Runtime | Node |
-| Build Command | `npm ci` |
-| Start Command | `npm start` |
-| Health Check Path | `/api/health` |
-| Environment | `NODE_ENV=production`, `MONGODB_URI`, `TOKEN_SECRET` (long random string), `CLIENT_ORIGIN`, `ALLOW_MEMORY_FALLBACK=false` |
-
-Check `https://<your-service>.onrender.com/api/health`. It should return `"db":{"connected":true,"mode":"mongodb"}`.
-
-> On the free tier, Render puts the service to sleep after 15 minutes without traffic, and the next request takes about 30-60 seconds to wake it. The client handles this: it allows up to 70 seconds for the first load and shows a *"השרת מתעורר"* banner meanwhile.
-
-### 5.3 Vercel (site)
+### 5.2 Vercel (site + API)
 1. Vercel → **Add New → Project** → import the repo.
 2. **Root Directory:** the repository root (`./`). Vercel detects the framework (*Vite*), build command `npm run build` and output folder `dist`.
-3. **Environment Variables:** `VITE_API_BASE_URL = https://<your-service>.onrender.com`.
+3. **Environment Variables:** `MONGODB_URI` (your Atlas URI), `TOKEN_SECRET` (long random string) and `ALLOW_MEMORY_FALLBACK=false`. Do **not** set `VITE_API_BASE_URL`.
 4. Deploy. The app uses hash routes (`#/listings`), so no rewrite rules are needed for the site.
-5. Return to Render and set `CLIENT_ORIGIN` to the Vercel URL (e.g. `https://dirapluss.vercel.app`), then redeploy.
+5. Check `https://<your-project>.vercel.app/api/health`. It should return `"db":{"connected":true,"mode":"mongodb"}`.
 
-**API on Vercel instead of Render (like the course example):** `api/index.js` exports the same Express app and `vercel.json` sends every `/api/*` request to it. To use it, add `MONGODB_URI`, `TOKEN_SECRET` and `ALLOW_MEMORY_FALLBACK=false` to the Vercel project's environment variables and remove `VITE_API_BASE_URL`, so the site calls its own `/api`.
+> The first request after a quiet period starts a new function instance and opens the Atlas connection, so it can be slow. The client allows up to 70 seconds for the first load and shows a *"השרת מתעורר"* banner meanwhile.
 
 ## 6. Verification & scripts
 
@@ -200,8 +179,8 @@ Pass `--mongo` to `node scripts/verifyPhase1.js` or `node scripts/verifyPhase2.j
 | Symptom | Fix |
 |---|---|
 | Red *"טעינת הנתונים נכשלה"* banner | The API is not reachable. Check that the server is running, and in production check `VITE_API_BASE_URL` |
-| CORS error in the browser console | `CLIENT_ORIGIN` on Render must exactly match the Vercel origin (no trailing slash) |
-| `MongoServerSelectionError` on Render | Atlas Network Access must include `0.0.0.0/0`; check the user and password in the URI |
-| Blue *"מצב הדגמה"* banner in production | `MONGODB_URI` is missing on Render, so the server is using the in-memory DB |
+| CORS error in the browser console | Only when the API runs on another host: its `CLIENT_ORIGIN` must exactly match the site origin (no trailing slash) |
+| `MongoServerSelectionError` in the Vercel function logs | Atlas Network Access must include `0.0.0.0/0`; check the user and password in the URI |
+| Blue *"מצב הדגמה"* banner in production | `MONGODB_URI` is missing in the Vercel project, so the server is using the in-memory DB |
 | Logged out unexpectedly | The token expired (`TOKEN_TTL_HOURS`) or `TOKEN_SECRET` changed. Log in again |
 | `EPERM` during `npm ci` on Windows | A running dev server holds `esbuild.exe` or Rollup's native module open. Stop `npm run dev` first |

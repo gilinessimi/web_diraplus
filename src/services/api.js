@@ -1,7 +1,7 @@
 /**
  * @file Centralized HTTP layer - the ONLY module in the client that calls `fetch`.
  *
- * - Builds URLs from `VITE_API_BASE_URL` (Render in production, Vite proxy in dev).
+ * - Builds URLs from `VITE_API_BASE_URL` (empty = same origin: Vercel's /api in production, Vite proxy in dev).
  * - Attaches `Authorization: Bearer <token>` (token supplied by the session store).
  * - Enforces request timeouts with `AbortController`.
  * - Unwraps the server envelope `{ ok, data }` and throws a structured {@link ApiError}.
@@ -15,7 +15,7 @@ const RAW_BASE = (import.meta.env?.VITE_API_BASE_URL ?? '').trim().replace(/\/+$
 export const API_BASE_URL = RAW_BASE.endsWith('/api') ? RAW_BASE : `${RAW_BASE}/api`;
 
 export const DEFAULT_TIMEOUT_MS = 15000;
-/** Render's free tier sleeps; the first request can take ~50s to wake it up. */
+/** A cold start (new serverless instance + Atlas connection) can make the first request slow. */
 export const COLD_START_TIMEOUT_MS = 70000;
 
 /**
@@ -142,7 +142,7 @@ export const healthApi = {
 };
 
 export const bootstrapApi = {
-  /** Initial role-tailored state. Long timeout to survive Render cold starts. */
+  /** Initial role-tailored state. Long timeout to survive cold starts. */
   get: () => request('/bootstrap', { timeout: COLD_START_TIMEOUT_MS }),
 };
 

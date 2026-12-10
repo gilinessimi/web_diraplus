@@ -1,7 +1,7 @@
 /**
  * @file Ensures the database is connected before any route runs.
  * `connectDb()` is idempotent and cached, so this costs nothing after the first
- * request - and it makes cold starts (serverless / sleeping Render instances) safe.
+ * request - and it makes cold starts (new serverless instances) safe.
  */
 import { connectDb } from '../db/connection.js';
 

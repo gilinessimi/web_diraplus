@@ -1,6 +1,6 @@
 /**
  * @file Server entry point (`npm start`): connects to the database, starts
- * listening and shuts down gracefully on SIGINT / SIGTERM (Render sends SIGTERM on deploy).
+ * listening and shuts down gracefully on SIGINT / SIGTERM (hosting platforms send SIGTERM on deploy).
  */
 import { createApp } from './app.js';
 import { env } from './config/env.js';

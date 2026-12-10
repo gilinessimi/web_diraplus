@@ -1,5 +1,5 @@
 /**
- * @file Health check controller - used by Render health checks and the client status banner.
+ * @file Health check controller - used by deployment health checks and the client status banner.
  */
 import { getDbMode, isDbConnected } from '../db/connection.js';
 import { sendData } from '../utils/asyncHandler.js';
